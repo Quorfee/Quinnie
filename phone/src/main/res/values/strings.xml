@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quinnie</string>
+    <string name="app_byline">by Quorfee</string>
+    <string name="v0_status_title">Foundations Ready</string>
+    <string name="v0_status_body">No active project yet. Profiles, projects, and forge sync arrive in v1.</string>
+    <string name="logo_content_description">Quinnie starfish mark</string>
+</resources>
