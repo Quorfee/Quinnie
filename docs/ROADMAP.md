@@ -7,7 +7,7 @@
 - [x] Decide: refactor the earlier Antigravity prototype into this structure, or start clean
       using it only as reference (**user decision: start clean — ADR-012**)
 - [x] `./gradlew assembleDebug` works from a clean checkout
-- [ ] Linux-only CI workflow: build + lint on PR, with `concurrency` and `paths:` filters
+- [x] Linux-only CI workflow: build + lint on PR, with `concurrency` and `paths:` filters
 
 ## v1 — The thin slice
 **One forge, two agents, one loop.**
