@@ -1,0 +1,67 @@
+{
+  "name": "Quinnie",
+  "byline": "by Quorfee",
+  "colors": {
+    "palette": {
+      "pale": {
+        "name": "Warm Cream",
+        "hex": "#F6EFE9",
+        "rgb": [246, 239, 233],
+        "hsl": "hsl(28, 42%, 94%)"
+      },
+      "dark": {
+        "name": "Espresso Brown",
+        "hex": "#3E2217",
+        "rgb": [62, 34, 23],
+        "hsl": "hsl(17, 46%, 17%)"
+      }
+    },
+    "contrastRatio": 12.75,
+    "modes": {
+      "light": {
+        "description": "Pale on dark",
+        "foreground": "#F6EFE9",
+        "background": "#3E2217"
+      },
+      "dark": {
+        "description": "Dark on pale",
+        "foreground": "#3E2217",
+        "background": "#F6EFE9"
+      }
+    }
+  },
+  "typography": {
+    "brandFont": {
+      "family": "Fredoka",
+      "category": "sans-serif",
+      "fallback": ["Fredoka", "ui-rounded", "system-ui", "sans-serif"],
+      "designer": "Milena Brandão, Hafontia",
+      "license": "SIL Open Font License 1.1",
+      "googleFontsUrl": "https://fonts.google.com/specimen/Fredoka",
+      "googleFontsCssUrl": "https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&display=swap",
+      "localFile": "fonts/Fredoka[wdth,wght].ttf",
+      "variableAxes": {
+        "wght": { "min": 300, "max": 700 },
+        "wdth": { "min": 75, "max": 125 }
+      },
+      "styles": {
+        "wordmark": {
+          "weight": 700,
+          "width": 110
+        },
+        "byline": {
+          "weight": 450,
+          "width": 105
+        },
+        "heading": {
+          "weight": 600,
+          "width": 100
+        },
+        "body": {
+          "weight": 400,
+          "width": 100
+        }
+      }
+    }
+  }
+}
