@@ -82,3 +82,43 @@ High-cost actions require phone confirmation. Recommend target-repo guardrails
 **Context:** Explicit concern about over-engineering.
 **Decision:** Interfaces for extension points; one implementation each in v1. New
 components only via ADR. Live with each version before expanding.
+
+## ADR-012 — Gradle multi-module layout, Kotlin/JVM desktop runner, and clean-start baseline
+**Status:** Accepted
+**Context:** `v0` requires agreeing on the Gradle module layout, choosing whether to refactor
+the earlier local prototype or start clean, fixing the shared `applicationId`/signing setup
+for Wearable Data Layer (ADR-002), and resolving the open question in `ARCHITECTURE.md` §6
+on how the desktop companion runs. A browser-sandboxed web/PWA cannot spawn local CLI
+processes (`gemini`, `claude`) or natively access OS credential stores required by ADR-007
+and R6.
+**Decision:**
+1. **Clean start:** Treat any earlier local prototype as **reference only**; build cleanly
+   from scratch inside this repository.
+2. **Gradle multi-module layout** (single root build, headless `./gradlew assembleDebug`):
+   - `:shared` — pure Kotlin/JVM module: forge-neutral domain models, `ForgeProvider` and
+     `AgentProvider` interfaces, `companion-options` parser/serializer, and non-secret config
+     schema. Zero GitHub-specific imports or types (enforces R8 at compile time).
+   - `:forge-github` — pure Kotlin/JVM module depending only on `:shared`: v1
+     `GitHubForgeProvider` implementation and GitHub Actions `runs-on:` workflow cost
+     classifier (R5, R8).
+   - `:phone` — Android app (Kotlin + Jetpack Compose) depending on `:shared` and
+     `:forge-github`.
+   - `:watch` — Wear OS app (Kotlin + Compose for Wear OS + Wear Tiles) depending on
+     `:shared` only (talks to `:phone` via Wearable Data Layer, never calls forge directly).
+   - `:desktop` — Kotlin/JVM CLI/daemon local agent runner depending on `:shared` and
+     `:forge-github`, able to spawn local CLIs (`gemini`, `claude`) and access the OS
+     credential store without duplicating domain or forge code.
+3. **Shared `applicationId` and signing:** Both `:phone` and `:watch` use
+   `applicationId = "com.quorfee.quinnie"` and a shared signing configuration (standard
+   debug keystore for local/CI debug builds; release keystore path/passwords supplied via
+   uncommitted `keystore.properties` or environment variables — never committed).
+4. **Theme polarity:** Standard UI polarity — Light Mode uses Espresso Brown (`#3E2217`)
+   foreground on Warm Cream (`#F6EFE9`) background; Dark Mode uses Warm Cream (`#F6EFE9`)
+   foreground on Espresso Brown (`#3E2217`) background (OLED-friendly default on Wear OS).
+**Consequences:**
+- R8 forge isolation is compiler-enforced by separating `:shared` from `:forge-github`.
+- `:phone`, `:watch`, and `:desktop` share one Kotlin codebase and build under one Gradle
+  wrapper without introducing a second language toolchain.
+- Desktop companion can optionally add a lightweight local UI in a future ADR without
+  changing the daemon core.
+

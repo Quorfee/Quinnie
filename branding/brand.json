@@ -19,14 +19,14 @@
     "contrastRatio": 12.75,
     "modes": {
       "light": {
-        "description": "Pale on dark",
-        "foreground": "#F6EFE9",
-        "background": "#3E2217"
-      },
-      "dark": {
-        "description": "Dark on pale",
+        "description": "Dark on pale (Espresso on Warm Cream)",
         "foreground": "#3E2217",
         "background": "#F6EFE9"
+      },
+      "dark": {
+        "description": "Pale on dark (Warm Cream on Espresso — OLED-friendly for Wear OS)",
+        "foreground": "#F6EFE9",
+        "background": "#3E2217"
       }
     }
   },
