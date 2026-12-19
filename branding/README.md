@@ -46,8 +46,26 @@ font-family: "Fredoka", ui-rounded, system-ui, sans-serif;
 
 ## Assets
 
-- `1797459408979.gif` — Horizontal lockup with byline (`Quinnie by Quorfee`, animated/GIF)
+### Lockups & Logos
+- `1797459408979.gif` — Horizontal lockup with byline (`Quinnie by Quorfee`, GIF)
 - `1797459413854.jpg` — Horizontal lockup with byline (`Quinnie by Quorfee`)
 - `1797459418140.jpg` — Horizontal lockup, mark left (`★ Quinnie`)
 - `1797459422232.jpg` — Horizontal lockup, mark right (`Quinnie ★`)
 - `1797459424398.jpg` — Stacked lockup (`★` over `Quinnie`)
+
+### Icons (`icons/`)
+- **Original PNG pack (`icons/png/`):** `starfish-{32,48,64,96,128,192,256,512}x*.png` — circular badge icons
+- **Vector SVGs (`icons/svg/`):**
+  - `starfish-mark.svg` — espresso brown (`#3E2217`) mark on transparent (`512×512`, 20 cubic Béziers)
+  - `starfish-mark-pale.svg` — warm cream (`#F6EFE9`) mark on transparent (`512×512`)
+  - `starfish-badge-cream.svg` — espresso mark on warm cream circle (`512×512`)
+  - `starfish-badge-espresso.svg` — warm cream mark on espresso circle (`512×512`)
+- **Android & Wear OS VectorDrawables (`icons/android/`):**
+  - `ic_launcher_foreground.xml` — adaptive icon foreground (`108dp`, mark sized inside `66dp` safe zone)
+  - `ic_launcher_monochrome.xml` — Android 13+ themed / monochrome launcher layer (`108dp`)
+  - `ic_stat_quinnie.xml` — tintable notification & Wear OS complication silhouette (`24dp`)
+- **Transparent Marks & Desktop/Web:**
+  - `icons/starfish-mark-dark-512x512.png` — espresso mark on transparent (`512×512`)
+  - `icons/starfish-mark-pale-512x512.png` — warm cream mark on transparent (`512×512`)
+  - `icons/favicon.ico` — multi-resolution ICO (`16`, `32`, `48`, `64`, `128`, `256` px)
+

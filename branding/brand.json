@@ -63,5 +63,33 @@
         }
       }
     }
+  },
+  "icons": {
+    "png": [
+      "icons/png/starfish-32x32.png",
+      "icons/png/starfish-48x48.png",
+      "icons/png/starfish-64x64.png",
+      "icons/png/starfish-96x96.png",
+      "icons/png/starfish-128x128.png",
+      "icons/png/starfish-192x192.png",
+      "icons/png/starfish-256x256.png",
+      "icons/png/starfish-512x512.png"
+    ],
+    "svg": {
+      "markDark": "icons/svg/starfish-mark.svg",
+      "markPale": "icons/svg/starfish-mark-pale.svg",
+      "badgeCream": "icons/svg/starfish-badge-cream.svg",
+      "badgeEspresso": "icons/svg/starfish-badge-espresso.svg"
+    },
+    "android": {
+      "launcherForeground": "icons/android/ic_launcher_foreground.xml",
+      "launcherMonochrome": "icons/android/ic_launcher_monochrome.xml",
+      "notificationSilhouette": "icons/android/ic_stat_quinnie.xml"
+    },
+    "marksPng": {
+      "dark": "icons/starfish-mark-dark-512x512.png",
+      "pale": "icons/starfish-mark-pale-512x512.png"
+    },
+    "favicon": "icons/favicon.ico"
   }
 }
