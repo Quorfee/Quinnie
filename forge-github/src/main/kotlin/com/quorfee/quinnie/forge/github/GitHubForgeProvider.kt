@@ -44,7 +44,8 @@ class GitHubForgeProvider(
     private val tokenProvider: suspend () -> String,
     baseUrl: String = DEFAULT_BASE_URL,
     private val httpClient: OkHttpClient = defaultHttpClient(),
-    private val workflowCostClassifier: (workflowName: String, yamlContent: String) -> List<WorkflowCost> = { _, _ -> emptyList() },
+    private val workflowCostClassifier: (workflowName: String, yamlContent: String) -> List<WorkflowCost> =
+        GitHubWorkflowCostClassifier::classify,
 ) : ForgeProvider {
 
     override val forgeId: String = GitHubForgeModule.FORGE_ID
