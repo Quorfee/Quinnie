@@ -4,8 +4,8 @@
 
 ## v0 — Rescue and foundations
 - [ ] Create the repo with these docs, `.gitignore` and the Gradle wrapper
-- [ ] Decide: refactor the earlier Antigravity prototype into this structure, or start clean
-      using it only as reference (**user decision**)
+- [x] Decide: refactor the earlier Antigravity prototype into this structure, or start clean
+      using it only as reference (**user decision: start clean — ADR-012**)
 - [ ] `./gradlew assembleDebug` works from a clean checkout
 - [ ] Linux-only CI workflow: build + lint on PR, with `concurrency` and `paths:` filters
 

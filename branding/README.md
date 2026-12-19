@@ -15,8 +15,8 @@ Machine-readable brand tokens live in [`brand.json`](brand.json).
 
 | Mode | Foreground | Background |
 |---|---|---|
-| **Light Mode** *(pale on dark)* | `#F6EFE9` | `#3E2217` |
-| **Dark Mode** *(dark on pale)* | `#3E2217` | `#F6EFE9` |
+| **Light Mode** *(dark on pale)* | `#3E2217` | `#F6EFE9` |
+| **Dark Mode** *(pale on dark — OLED-friendly for Wear OS)* | `#F6EFE9` | `#3E2217` |
 
 ## Typography
 
