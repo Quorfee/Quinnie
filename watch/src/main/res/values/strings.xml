@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quinnie</string>
+    <string name="v0_watch_status">No pending decisions</string>
+    <string name="v0_watch_project">No active project</string>
+    <string name="logo_content_description">Quinnie starfish mark</string>
+</resources>
