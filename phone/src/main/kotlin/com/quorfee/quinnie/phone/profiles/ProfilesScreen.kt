@@ -63,10 +63,12 @@ fun ProfilesScreen(
     onUpdateEditorToken: (String) -> Unit,
     onSaveEditor: (verifyBeforeSave: Boolean) -> Unit,
     onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var pendingDeleteProfile by remember { mutableStateOf<ProfileSummary?>(null) }
 
     Scaffold(
+        modifier = modifier,
         topBar = {
             TopAppBar(
                 title = {
