@@ -65,8 +65,10 @@ android {
 dependencies {
     // Watch depends on :shared only — never accesses the forge directly (ADR-012)
     implementation(project(":shared"))
+    implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
