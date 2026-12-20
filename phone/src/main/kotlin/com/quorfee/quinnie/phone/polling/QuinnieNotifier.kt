@@ -13,13 +13,16 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.quorfee.quinnie.phone.MainActivity
 import com.quorfee.quinnie.phone.R
+import com.quorfee.quinnie.phone.decisions.HighCostConfirmationNotifier
+import com.quorfee.quinnie.phone.decisions.PendingCostConfirmation
 
 /**
- * Android notification emitter for newly discovered pending decisions and PR updates (T1.4.1).
+ * Android notification emitter for newly discovered pending decisions, PR updates (T1.4.1),
+ * and Watch-origin R5 high-cost CI confirmation prompts (T1.4.2).
  */
 class AndroidPollDeltaNotifier(
     context: Context,
-) : PollDeltaNotifier {
+) : PollDeltaNotifier, HighCostConfirmationNotifier {
     private val appContext = context.applicationContext
 
     override fun notify(projectName: String, delta: PollNotificationDelta) {
@@ -27,15 +30,7 @@ class AndroidPollDeltaNotifier(
         if (!canPostNotifications()) return
         ensureChannel()
 
-        val launchIntent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentIntent = PendingIntent.getActivity(
-            appContext,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val contentIntent = createLaunchIntent()
 
         val decisionCount = delta.newDecisions.size
         val prCount = delta.newOrUpdatedPrs.size
@@ -59,12 +54,57 @@ class AndroidPollDeltaNotifier(
             else -> ""
         }
 
+        postNotification(
+            notificationId = NOTIFICATION_ID_SUMMARY,
+            title = title,
+            body = body,
+            priority = NotificationCompat.PRIORITY_DEFAULT,
+            contentIntent = contentIntent,
+        )
+    }
+
+    override fun notifyHighCost(confirmation: PendingCostConfirmation) {
+        if (!canPostNotifications()) return
+        ensureChannel()
+
+        val repoName = confirmation.decision.target.repo.fullName
+        val title = "Confirm high-cost CI on $repoName"
+        val body = "Watch reply paused — uses ${confirmation.runnerNamesSummary}. Open Quinnie on phone to confirm."
+
+        postNotification(
+            notificationId = NOTIFICATION_ID_HIGH_COST,
+            title = title,
+            body = body,
+            priority = NotificationCompat.PRIORITY_HIGH,
+            contentIntent = createLaunchIntent(),
+        )
+    }
+
+    private fun createLaunchIntent(): PendingIntent {
+        val launchIntent = Intent(appContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            appContext,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun postNotification(
+        notificationId: Int,
+        title: String,
+        body: String,
+        priority: Int,
+        contentIntent: PendingIntent,
+    ) {
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_quinnie)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(priority)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .build()
@@ -75,7 +115,7 @@ class AndroidPollDeltaNotifier(
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
         ) {
-            NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID_SUMMARY, notification)
+            NotificationManagerCompat.from(appContext).notify(notificationId, notification)
         }
     }
 
@@ -103,5 +143,6 @@ class AndroidPollDeltaNotifier(
     companion object {
         const val CHANNEL_ID = "quinnie_alerts"
         private const val NOTIFICATION_ID_SUMMARY = 1401
+        private const val NOTIFICATION_ID_HIGH_COST = 1402
     }
 }

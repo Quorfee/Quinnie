@@ -1,0 +1,195 @@
+package com.quorfee.quinnie.phone.decisions
+
+import com.quorfee.quinnie.phone.polling.PollOutcome
+import com.quorfee.quinnie.phone.polling.PollRuntimeState
+import com.quorfee.quinnie.shared.model.DecisionOption
+import com.quorfee.quinnie.shared.model.DecisionReply
+import com.quorfee.quinnie.shared.model.PendingDecision
+import com.quorfee.quinnie.shared.model.WorkflowCost
+import com.quorfee.quinnie.shared.sync.WatchDecisionReplyEnvelope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class DecisionsLocalUiState(
+    val sendingDecisionId: String? = null,
+    val customReplyDrafts: Map<String, String> = emptyMap(),
+    val statusMessage: String? = null,
+    val errorMessage: String? = null,
+)
+
+/**
+ * Composed UI state for the Phone pending-decisions screen (T1.4.2, R1, R3, R5).
+ */
+data class DecisionsUiState(
+    val activeProjectName: String? = null,
+    val isPolling: Boolean = false,
+    val pendingDecisions: List<PendingDecision> = emptyList(),
+    val highCostWorkflowsByRepo: Map<String, List<WorkflowCost>> = emptyMap(),
+    val pendingConfirmations: List<PendingCostConfirmation> = emptyList(),
+    val sendingDecisionId: String? = null,
+    val customReplyDrafts: Map<String, String> = emptyMap(),
+    val statusMessage: String? = null,
+    val errorMessage: String? = null,
+) {
+    val activeConfirmation: PendingCostConfirmation?
+        get() = pendingConfirmations.firstOrNull()
+
+    companion object {
+        fun combine(
+            pollState: PollRuntimeState,
+            confirmations: List<PendingCostConfirmation>,
+            local: DecisionsLocalUiState,
+        ): DecisionsUiState {
+            val result = pollState.lastResult
+            val highCostByRepo = result?.project?.repos
+                ?.associate { it.fullName to it.highCostWorkflows }
+                .orEmpty()
+            return DecisionsUiState(
+                activeProjectName = result?.project?.name,
+                isPolling = pollState.isPolling,
+                pendingDecisions = result?.pendingDecisions.orEmpty(),
+                highCostWorkflowsByRepo = highCostByRepo,
+                pendingConfirmations = confirmations,
+                sendingDecisionId = local.sendingDecisionId,
+                customReplyDrafts = local.customReplyDrafts,
+                statusMessage = local.statusMessage,
+                errorMessage = local.errorMessage ?: pollState.lastError,
+            )
+        }
+    }
+}
+
+/**
+ * Controller handling Phone pending-decision interactions and R5 confirmation actions (T1.4.2).
+ */
+class DecisionsController(
+    private val dispatcher: DecisionDispatcher,
+    private val pollNow: suspend () -> PollOutcome,
+) {
+    private val _localState = MutableStateFlow(DecisionsLocalUiState())
+    val localState: StateFlow<DecisionsLocalUiState> = _localState.asStateFlow()
+
+    suspend fun refresh() {
+        _localState.update { it.copy(errorMessage = null) }
+        pollNow()
+    }
+
+    fun updateCustomReplyDraft(decisionId: String, text: String) {
+        _localState.update { current ->
+            current.copy(
+                customReplyDrafts = current.customReplyDrafts + (decisionId to text),
+                errorMessage = null,
+            )
+        }
+    }
+
+    suspend fun selectOption(decision: PendingDecision, option: DecisionOption) {
+        val envelope = WatchDecisionReplyEnvelope(
+            projectId = decision.projectId,
+            reply = DecisionReply.SelectedOption(
+                decisionId = decision.decisionId,
+                optionKey = option.key,
+            ),
+        )
+        dispatchFromPhone(decision.decisionId, envelope, successLabel = "Sent choice ${option.key}.")
+    }
+
+    suspend fun sendCustomReply(decision: PendingDecision) {
+        val draft = _localState.value.customReplyDrafts[decision.decisionId]?.trim().orEmpty()
+        if (draft.isEmpty()) {
+            _localState.update { it.copy(errorMessage = "Enter a reply before sending.") }
+            return
+        }
+        val envelope = WatchDecisionReplyEnvelope(
+            projectId = decision.projectId,
+            reply = DecisionReply.VoiceTranscript(
+                decisionId = decision.decisionId,
+                transcript = draft,
+            ),
+        )
+        val outcome = dispatchFromPhone(decision.decisionId, envelope, successLabel = "Reply sent.")
+        if (outcome is DispatchOutcome.Dispatched || outcome is DispatchOutcome.AwaitingCostConfirmation) {
+            _localState.update { current ->
+                current.copy(customReplyDrafts = current.customReplyDrafts - decision.decisionId)
+            }
+        }
+    }
+
+    suspend fun confirmHighCost(confirmationId: String) {
+        val targetDecisionId = dispatcher.pendingConfirmations.value
+            .firstOrNull { it.id == confirmationId }
+            ?.decision
+            ?.decisionId
+        _localState.update {
+            it.copy(
+                sendingDecisionId = targetDecisionId,
+                errorMessage = null,
+                statusMessage = null,
+            )
+        }
+        when (val outcome = dispatcher.confirmHighCost(confirmationId)) {
+            is DispatchOutcome.Dispatched -> _localState.update {
+                it.copy(
+                    sendingDecisionId = null,
+                    statusMessage = "Confirmed high-cost CI action and posted reply.",
+                    errorMessage = null,
+                )
+            }
+            is DispatchOutcome.Rejected -> _localState.update {
+                it.copy(sendingDecisionId = null, errorMessage = outcome.reason)
+            }
+            is DispatchOutcome.Failed -> _localState.update {
+                it.copy(sendingDecisionId = null, errorMessage = outcome.message)
+            }
+            is DispatchOutcome.AwaitingCostConfirmation -> _localState.update {
+                it.copy(sendingDecisionId = null)
+            }
+        }
+    }
+
+    fun cancelHighCost(confirmationId: String) {
+        dispatcher.cancelHighCost(confirmationId)
+        _localState.update {
+            it.copy(
+                statusMessage = "Cancelled high-cost action — nothing was posted.",
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun clearBanner() {
+        _localState.update { it.copy(statusMessage = null, errorMessage = null) }
+    }
+
+    private suspend fun dispatchFromPhone(
+        decisionId: String,
+        envelope: WatchDecisionReplyEnvelope,
+        successLabel: String,
+    ): DispatchOutcome {
+        _localState.update {
+            it.copy(
+                sendingDecisionId = decisionId,
+                errorMessage = null,
+                statusMessage = null,
+            )
+        }
+        val outcome = dispatcher.submitReply(envelope, ReplyOrigin.PHONE)
+        when (outcome) {
+            is DispatchOutcome.Dispatched -> _localState.update {
+                it.copy(sendingDecisionId = null, statusMessage = successLabel, errorMessage = null)
+            }
+            is DispatchOutcome.AwaitingCostConfirmation -> _localState.update {
+                it.copy(sendingDecisionId = null, statusMessage = null, errorMessage = null)
+            }
+            is DispatchOutcome.Rejected -> _localState.update {
+                it.copy(sendingDecisionId = null, errorMessage = outcome.reason)
+            }
+            is DispatchOutcome.Failed -> _localState.update {
+                it.copy(sendingDecisionId = null, errorMessage = outcome.message)
+            }
+        }
+        return outcome
+    }
+}
