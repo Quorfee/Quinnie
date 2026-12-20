@@ -74,4 +74,6 @@
     <string name="agent_mode_hosted_ci">Hosted CI</string>
     <string name="projects_delete_confirm_title">Delete project?</string>
     <string name="projects_delete_confirm_body">Delete project \"%1$s\" from non-secret config? Your profile and keystore token stay intact.</string>
+    <string name="notification_channel_alerts_name">Agent decisions &amp; PR alerts</string>
+    <string name="notification_channel_alerts_description">Notifies when an AI agent posts a new decision prompt or a pull request updates in your active project.</string>
 </resources>
