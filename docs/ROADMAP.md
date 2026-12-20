@@ -12,7 +12,7 @@
 ## v1 — The thin slice
 **One forge, two agents, one loop.**
 
-- [ ] `ForgeProvider` interface + **GitHub** implementation (R8)
+- [x] `ForgeProvider` interface + **GitHub** implementation (R8)
 - [ ] Profiles with keystore-held tokens (R2)
 - [ ] Projects with forge-populated repo picker and active project (R3)
 - [x] Options-block format defined and documented for agents (`docs/OPTIONS-BLOCK.md`)
