@@ -13,7 +13,7 @@
 **One forge, two agents, one loop.**
 
 - [x] `ForgeProvider` interface + **GitHub** implementation (R8)
-- [ ] Profiles with keystore-held tokens (R2)
+- [x] Profiles with keystore-held tokens (R2)
 - [ ] Projects with forge-populated repo picker and active project (R3)
 - [x] Options-block format defined and documented for agents (`docs/OPTIONS-BLOCK.md`)
 - [ ] Phone app: pending decisions, PR list, diff view, review/approve (R4)
