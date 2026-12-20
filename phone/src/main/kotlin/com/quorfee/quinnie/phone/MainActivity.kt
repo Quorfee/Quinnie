@@ -18,14 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.quorfee.quinnie.phone.forge.DefaultPhoneForgeFactory
+import com.quorfee.quinnie.phone.polling.ForgePollScheduler
+import com.quorfee.quinnie.phone.polling.PhonePollingRuntime
 import com.quorfee.quinnie.phone.profiles.ProfilesController
 import com.quorfee.quinnie.phone.profiles.ProfilesScreen
 import com.quorfee.quinnie.phone.projects.ProjectsController
 import com.quorfee.quinnie.phone.projects.ProjectsScreen
-import com.quorfee.quinnie.phone.storage.PhoneStorage
-import com.quorfee.quinnie.phone.sync.PhoneWatchSyncClient
 import com.quorfee.quinnie.phone.ui.theme.QuinniePhoneTheme
-import com.quorfee.quinnie.shared.sync.WatchStateSnapshot
 import kotlinx.coroutines.launch
 
 private enum class PhoneTab {
@@ -34,47 +33,44 @@ private enum class PhoneTab {
 }
 
 class MainActivity : ComponentActivity() {
-    private val storage: PhoneStorage by lazy {
-        PhoneStorage.create(applicationContext)
-    }
-
-    private val watchSyncClient: PhoneWatchSyncClient by lazy {
-        PhoneWatchSyncClient.create(applicationContext)
+    private val pollingRuntime: PhonePollingRuntime by lazy {
+        PhonePollingRuntime.getInstance(applicationContext)
     }
 
     private val profilesController: ProfilesController by lazy {
         ProfilesController(
-            configStore = storage.configStore,
-            secretStore = storage.secretStore,
+            configStore = pollingRuntime.storage.configStore,
+            secretStore = pollingRuntime.storage.secretStore,
             forgeFactory = DefaultPhoneForgeFactory,
         )
     }
 
     private val projectsController: ProjectsController by lazy {
         ProjectsController(
-            configStore = storage.configStore,
-            secretStore = storage.secretStore,
+            configStore = pollingRuntime.storage.configStore,
+            secretStore = pollingRuntime.storage.secretStore,
             forgeFactory = DefaultPhoneForgeFactory,
-            onActiveProjectChanged = { activeProject ->
-                watchSyncClient.pushState(
-                    WatchStateSnapshot(
-                        activeProjectId = activeProject?.id,
-                        activeProjectName = activeProject?.name,
-                        syncedAtEpochMillis = System.currentTimeMillis(),
-                    ),
-                )
+            onActiveProjectChanged = {
+                // Immediately poll the newly selected active project and push live state to Watch
+                pollingRuntime.pollNow()
             },
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ForgePollScheduler.schedulePeriodicPolling(applicationContext)
+
         setContent {
             QuinniePhoneTheme {
                 var selectedTab by rememberSaveable { mutableStateOf(PhoneTab.PROJECTS) }
                 val projectsState by projectsController.state.collectAsState()
                 val profilesState by profilesController.state.collectAsState()
                 val scope = rememberCoroutineScope()
+
+                LaunchedEffect(Unit) {
+                    pollingRuntime.pollNow()
+                }
 
                 LaunchedEffect(selectedTab) {
                     when (selectedTab) {
@@ -139,14 +135,23 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { profilesController.verifyProfile(profileId) }
                             },
                             onDeleteProfile = { profileId ->
-                                scope.launch { profilesController.deleteProfile(profileId) }
+                                scope.launch {
+                                    if (profilesController.deleteProfile(profileId)) {
+                                        pollingRuntime.providerCache.invalidate(profileId)
+                                    }
+                                }
                             },
                             onDismissEditor = profilesController::dismissEditor,
                             onUpdateEditorName = profilesController::updateEditorName,
                             onUpdateEditorForge = profilesController::updateEditorForge,
                             onUpdateEditorToken = profilesController::updateEditorToken,
                             onSaveEditor = { verifyBeforeSave ->
-                                scope.launch { profilesController.saveEditor(verifyBeforeSave) }
+                                scope.launch {
+                                    val editedId = profilesController.state.value.editor?.editingProfileId
+                                    if (profilesController.saveEditor(verifyBeforeSave) && editedId != null) {
+                                        pollingRuntime.providerCache.invalidate(editedId)
+                                    }
+                                }
                             },
                             onDismissBanner = profilesController::clearBanner,
                             modifier = Modifier.padding(outerPadding),
