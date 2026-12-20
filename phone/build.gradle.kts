@@ -67,6 +67,7 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(project(":forge-github"))
+    implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
