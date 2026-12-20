@@ -1,6 +1,20 @@
 name: CI
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'shared/**'
+      - 'forge-github/**'
+      - 'phone/**'
+      - 'watch/**'
+      - 'desktop/**'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [main]
     paths:
@@ -32,16 +46,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build debug APKs, run unit tests, and lint
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest :shared:test :forge-github:test :desktop:test lintDebug
