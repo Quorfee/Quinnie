@@ -37,6 +37,7 @@ If not, stop and reassess before v2.
 - Play Store release (`.aab`), multi-user hardening
 - Android home-screen widgets: work stats, current state, counts of outstanding actions/questions/PRs, tap-to-refresh, and tap-to-open app stats (`#38`, requires ADR per ADR-011)
 - AI-code-friendly Android keyboard and separate Wear OS keyboard (stock-style layouts with an AI code snippet key page and AI auto-complete bar via the four-squares button or emoji slot — `#39`, requires ADR per ADR-009 & ADR-011)
+- Android Auto support: strictly voice-only when the car is moving, plus full "carpark mode" when stationary/parked if permitted by Android Auto APIs (`#49`, requires ADR per ADR-009 & ADR-011)
 
 ## Explicitly out of scope (for now)
 - Approving or merging from the watch
