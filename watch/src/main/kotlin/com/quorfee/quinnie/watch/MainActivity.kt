@@ -1,88 +1,112 @@
 package com.quorfee.quinnie.watch
 
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material.Icon
-import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Scaffold
-import androidx.wear.compose.material.Text
-import androidx.wear.compose.material.TimeText
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.google.android.gms.wearable.DataClient
+import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.Wearable
+import com.quorfee.quinnie.shared.model.PendingDecision
+import com.quorfee.quinnie.watch.sync.WatchSyncClient
+import com.quorfee.quinnie.watch.ui.QuinnieWatchScreen
+import com.quorfee.quinnie.watch.ui.WatchUiController
 import com.quorfee.quinnie.watch.ui.theme.QuinnieWatchTheme
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+/**
+ * Wear OS entry point wiring live Wearable Data Layer updates and speech-only voice capture
+ * (ADR-002, ADR-009, R1, R3, R4).
+ */
+class MainActivity : ComponentActivity(), DataClient.OnDataChangedListener {
+
+    private val scope = MainScope()
+    private lateinit var dataClient: DataClient
+    private lateinit var controller: WatchUiController
+    private var voiceTargetDecision: PendingDecision? = null
+
+    private val speechRecognizerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val decision = voiceTargetDecision
+        voiceTargetDecision = null
+        if (decision != null && result.resultCode == RESULT_OK) {
+            val transcript = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            controller.onVoiceTranscriptCaptured(decision, transcript)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dataClient = Wearable.getDataClient(applicationContext)
+        controller = WatchUiController(WatchSyncClient.create(applicationContext))
+
         setContent {
+            val state by controller.state.collectAsState()
             QuinnieWatchTheme {
-                QuinnieWatchHome()
+                QuinnieWatchScreen(
+                    state = state,
+                    onSelectOption = { decision, option ->
+                        scope.launch { controller.onSelectOption(decision, option) }
+                    },
+                    onLaunchVoiceReply = ::launchSpeechRecognizer,
+                    onConfirmVoiceReply = {
+                        scope.launch { controller.onConfirmVoiceReply() }
+                    },
+                    onCancelVoiceReply = controller::onCancelVoiceReply,
+                    onRequestRefresh = {
+                        scope.launch { controller.onRequestRefresh() }
+                    },
+                )
             }
         }
     }
-}
 
-/**
- * Glanceable v0 Wear OS placeholder.
- * Per ADR-009: never includes free-text input fields or PR approve/merge actions.
- */
-@Composable
-fun QuinnieWatchHome() {
-    Scaffold(
-        timeText = { TimeText() },
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colors.background),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colors.background)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_stat_quinnie),
-                contentDescription = stringResource(id = R.string.logo_content_description),
-                tint = MaterialTheme.colors.onBackground,
-                modifier = Modifier.size(36.dp),
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(id = R.string.app_name),
-                style = MaterialTheme.typography.title2,
-                color = MaterialTheme.colors.onBackground,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(id = R.string.v0_watch_project),
-                style = MaterialTheme.typography.caption2,
-                color = MaterialTheme.colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = stringResource(id = R.string.v0_watch_status),
-                style = MaterialTheme.typography.body1,
-                color = MaterialTheme.colors.onBackground.copy(alpha = 0.78f),
-                textAlign = TextAlign.Center,
-            )
+    override fun onStart() {
+        super.onStart()
+        dataClient.addListener(this)
+        scope.launch { controller.loadInitialState() }
+    }
+
+    override fun onStop() {
+        dataClient.removeListener(this)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onDataChanged(dataEvents: DataEventBuffer) {
+        dataEvents
+            .filter { it.type == DataEvent.TYPE_CHANGED }
+            .mapNotNull { WatchSyncClient.parseStateDataItem(it.dataItem) }
+            .maxByOrNull { it.syncedAtEpochMillis }
+            ?.let(controller::onSnapshotReceived)
+    }
+
+    private fun launchSpeechRecognizer(decision: PendingDecision) {
+        if (!decision.allowVoice) return
+        voiceTargetDecision = decision
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, decision.prompt)
         }
+        runCatching { speechRecognizerLauncher.launch(intent) }
+            .onFailure {
+                voiceTargetDecision = null
+                controller.onVoiceTranscriptCaptured(decision, "")
+            }
     }
 }

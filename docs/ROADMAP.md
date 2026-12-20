@@ -17,7 +17,7 @@
 - [ ] Projects with forge-populated repo picker and active project (R3)
 - [x] Options-block format defined and documented for agents (`docs/OPTIONS-BLOCK.md`)
 - [ ] Phone app: pending decisions, PR list, diff view, review/approve (R4)
-- [ ] Watch app: pending decisions, A/B/C taps, voice reply, active project (R1)
+- [x] Watch app: pending decisions, A/B/C taps, voice reply, active project (R1)
 - [ ] Watch tile showing active project + pending decision count
 - [ ] Cost classification from `runs-on:` + phone confirmation for high cost (R5)
 - [ ] Desktop companion: local runner for **Gemini CLI** (R6)

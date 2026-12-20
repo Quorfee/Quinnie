@@ -3,5 +3,16 @@
     <string name="app_name">Quinnie</string>
     <string name="v0_watch_status">No pending decisions</string>
     <string name="v0_watch_project">No active project</string>
+    <string name="watch_refresh">Refresh</string>
+    <string name="watch_refreshing">Refreshing…</string>
+    <string name="watch_voice_reply">Reply by voice</string>
+    <string name="watch_voice_confirm_title">Send voice reply?</string>
+    <string name="watch_voice_send">Send</string>
+    <string name="watch_voice_cancel">Cancel</string>
+    <string name="watch_sending">Sending…</string>
+    <string name="watch_pr_section_title">PRs ready</string>
+    <string name="watch_pr_review_on_phone">Review on phone</string>
+    <string name="watch_checks_passing">Checks passing</string>
+    <string name="watch_checks_failing">Checks failing</string>
     <string name="logo_content_description">Quinnie starfish mark</string>
 </resources>
