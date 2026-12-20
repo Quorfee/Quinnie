@@ -14,7 +14,7 @@
 
 - [x] `ForgeProvider` interface + **GitHub** implementation (R8)
 - [x] Profiles with keystore-held tokens (R2)
-- [ ] Projects with forge-populated repo picker and active project (R3)
+- [x] Projects with forge-populated repo picker and active project (R3)
 - [x] Options-block format defined and documented for agents (`docs/OPTIONS-BLOCK.md`)
 - [ ] Phone app: pending decisions, PR list, diff view, review/approve (R4)
 - [x] Watch app: pending decisions, A/B/C taps, voice reply, active project (R1)
