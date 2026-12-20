@@ -15,4 +15,6 @@
     <string name="watch_checks_passing">Checks passing</string>
     <string name="watch_checks_failing">Checks failing</string>
     <string name="logo_content_description">Quinnie starfish mark</string>
+    <string name="watch_tile_label">Quinnie</string>
+    <string name="watch_tile_description">Active project and pending agent decisions</string>
 </resources>
