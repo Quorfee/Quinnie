@@ -19,7 +19,7 @@
 - [ ] Phone app: pending decisions, PR list, diff view, review/approve (R4)
 - [x] Watch app: pending decisions, A/B/C taps, voice reply, active project (R1)
 - [x] Watch tile showing active project + pending decision count
-- [ ] Cost classification from `runs-on:` + phone confirmation for high cost (R5)
+- [x] Cost classification from `runs-on:` + phone confirmation for high cost (R5)
 - [ ] Desktop companion: local runner for **Gemini CLI** (R6)
 - [ ] **Claude**: hosted CI via GitHub Action with subscription token, or local (R7)
 

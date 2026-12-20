@@ -1,6 +1,7 @@
 package com.quorfee.quinnie.phone.polling
 
 import android.content.Context
+import com.quorfee.quinnie.phone.decisions.DecisionDispatcher
 import com.quorfee.quinnie.phone.forge.DefaultPhoneForgeFactory
 import com.quorfee.quinnie.phone.storage.PhoneStorage
 import com.quorfee.quinnie.phone.sync.PhoneWatchSyncClient
@@ -20,8 +21,8 @@ data class PollRuntimeState(
 
 /**
  * Process-scoped holder sharing [PhoneStorage], [ForgeProviderCache] (for ETag reuse),
- * [ActiveProjectPoller], and live [PollRuntimeState] between foreground UI, WorkManager
- * background polls, and Wearable listener refreshes (T1.4.1).
+ * [ActiveProjectPoller], [DecisionDispatcher], and live [PollRuntimeState] between foreground UI,
+ * WorkManager background polls, and Wearable listener messages (T1.4.1, T1.4.2).
  */
 class PhonePollingRuntime private constructor(
     appContext: Context,
@@ -45,6 +46,15 @@ class PhonePollingRuntime private constructor(
     private val pollMutex = Mutex()
     private val _state = MutableStateFlow(PollRuntimeState())
     val state: StateFlow<PollRuntimeState> = _state.asStateFlow()
+
+    val decisionDispatcher: DecisionDispatcher = DecisionDispatcher(
+        configStore = storage.configStore,
+        secretStore = storage.secretStore,
+        providerCache = providerCache,
+        pendingDecisionsProvider = { _state.value.lastResult?.pendingDecisions.orEmpty() },
+        onDispatched = { pollNow() },
+        highCostNotifier = notifier,
+    )
 
     suspend fun pollNow(): PollOutcome = pollMutex.withLock {
         _state.update { it.copy(isPolling = true, lastError = null) }

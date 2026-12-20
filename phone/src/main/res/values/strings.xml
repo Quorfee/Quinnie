@@ -76,4 +76,22 @@
     <string name="projects_delete_confirm_body">Delete project \"%1$s\" from non-secret config? Your profile and keystore token stay intact.</string>
     <string name="notification_channel_alerts_name">Agent decisions &amp; PR alerts</string>
     <string name="notification_channel_alerts_description">Notifies when an AI agent posts a new decision prompt or a pull request updates in your active project.</string>
+    <string name="nav_decisions">Decisions</string>
+    <string name="nav_decisions_count">Decisions (%1$d)</string>
+    <string name="decisions_title">Decisions</string>
+    <string name="decisions_refresh">Refresh</string>
+    <string name="decisions_no_active_project_body">Select an active project to poll its repositories for pending AI agent decisions.</string>
+    <string name="decisions_go_to_projects">Go to Projects</string>
+    <string name="decisions_all_clear_title">All clear</string>
+    <string name="decisions_all_clear_body">No pending companion-options prompts found in the active project.</string>
+    <string name="decisions_high_cost_badge">High-cost CI runner: %1$s — Phone confirmation required</string>
+    <string name="decisions_custom_reply_label">Custom reply</string>
+    <string name="decisions_send_action">Send</string>
+    <string name="decisions_sending">Sending reply…</string>
+    <string name="cost_gate_title_phone">Confirm high-cost CI action</string>
+    <string name="cost_gate_title_watch">Confirm Watch reply (high-cost CI)</string>
+    <string name="cost_gate_intro">Replying in %1$s may trigger expensive CI workflows using %2$s.</string>
+    <string name="cost_gate_runners_heading">High-cost runners detected:</string>
+    <string name="cost_gate_reply_preview">Reply: %1$s</string>
+    <string name="cost_gate_confirm_action">Confirm &amp; Send</string>
 </resources>

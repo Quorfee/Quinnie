@@ -17,6 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.quorfee.quinnie.phone.decisions.DecisionsController
+import com.quorfee.quinnie.phone.decisions.DecisionsScreen
+import com.quorfee.quinnie.phone.decisions.DecisionsUiState
+import com.quorfee.quinnie.phone.decisions.HighCostConfirmationDialog
 import com.quorfee.quinnie.phone.forge.DefaultPhoneForgeFactory
 import com.quorfee.quinnie.phone.polling.ForgePollScheduler
 import com.quorfee.quinnie.phone.polling.PhonePollingRuntime
@@ -28,6 +32,7 @@ import com.quorfee.quinnie.phone.ui.theme.QuinniePhoneTheme
 import kotlinx.coroutines.launch
 
 private enum class PhoneTab {
+    DECISIONS,
     PROJECTS,
     PROFILES,
 }
@@ -35,6 +40,13 @@ private enum class PhoneTab {
 class MainActivity : ComponentActivity() {
     private val pollingRuntime: PhonePollingRuntime by lazy {
         PhonePollingRuntime.getInstance(applicationContext)
+    }
+
+    private val decisionsController: DecisionsController by lazy {
+        DecisionsController(
+            dispatcher = pollingRuntime.decisionDispatcher,
+            pollNow = pollingRuntime::pollNow,
+        )
     }
 
     private val profilesController: ProfilesController by lazy {
@@ -63,7 +75,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             QuinniePhoneTheme {
-                var selectedTab by rememberSaveable { mutableStateOf(PhoneTab.PROJECTS) }
+                var selectedTab by rememberSaveable { mutableStateOf(PhoneTab.DECISIONS) }
+                val pollState by pollingRuntime.state.collectAsState()
+                val pendingConfirmations by pollingRuntime.decisionDispatcher.pendingConfirmations.collectAsState()
+                val decisionsLocalState by decisionsController.localState.collectAsState()
+                val decisionsState = DecisionsUiState.combine(
+                    pollState = pollState,
+                    confirmations = pendingConfirmations,
+                    local = decisionsLocalState,
+                )
                 val projectsState by projectsController.state.collectAsState()
                 val profilesState by profilesController.state.collectAsState()
                 val scope = rememberCoroutineScope()
@@ -74,6 +94,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(selectedTab) {
                     when (selectedTab) {
+                        PhoneTab.DECISIONS -> Unit
                         PhoneTab.PROJECTS -> projectsController.load()
                         PhoneTab.PROFILES -> profilesController.load()
                     }
@@ -82,6 +103,20 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
+                            NavigationBarItem(
+                                selected = selectedTab == PhoneTab.DECISIONS,
+                                onClick = { selectedTab = PhoneTab.DECISIONS },
+                                icon = {},
+                                label = {
+                                    val count = decisionsState.pendingDecisions.size
+                                    val text = if (count > 0) {
+                                        stringResource(id = R.string.nav_decisions_count, count)
+                                    } else {
+                                        stringResource(id = R.string.nav_decisions)
+                                    }
+                                    Text(text = text)
+                                },
+                            )
                             NavigationBarItem(
                                 selected = selectedTab == PhoneTab.PROJECTS,
                                 onClick = { selectedTab = PhoneTab.PROJECTS },
@@ -98,6 +133,21 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { outerPadding ->
                     when (selectedTab) {
+                        PhoneTab.DECISIONS -> DecisionsScreen(
+                            state = decisionsState,
+                            onRefresh = { scope.launch { decisionsController.refresh() } },
+                            onOpenProjects = { selectedTab = PhoneTab.PROJECTS },
+                            onSelectOption = { decision, option ->
+                                scope.launch { decisionsController.selectOption(decision, option) }
+                            },
+                            onUpdateCustomReply = decisionsController::updateCustomReplyDraft,
+                            onSendCustomReply = { decision ->
+                                scope.launch { decisionsController.sendCustomReply(decision) }
+                            },
+                            onDismissBanner = decisionsController::clearBanner,
+                            modifier = Modifier.padding(outerPadding),
+                        )
+
                         PhoneTab.PROJECTS -> ProjectsScreen(
                             state = projectsState,
                             onAddProject = { scope.launch { projectsController.openCreateEditor() } },
@@ -157,6 +207,18 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(outerPadding),
                         )
                     }
+                }
+
+                // Surface intercepted high-cost CI confirmations regardless of the active tab (R5)
+                decisionsState.activeConfirmation?.let { confirmation ->
+                    HighCostConfirmationDialog(
+                        confirmation = confirmation,
+                        isSending = decisionsState.sendingDecisionId == confirmation.decision.decisionId,
+                        onConfirm = {
+                            scope.launch { decisionsController.confirmHighCost(confirmation.id) }
+                        },
+                        onCancel = { decisionsController.cancelHighCost(confirmation.id) },
+                    )
                 }
             }
         }
