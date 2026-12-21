@@ -122,3 +122,34 @@ and R6.
 - Desktop companion can optionally add a lightweight local UI in a future ADR without
   changing the daemon core.
 
+## ADR-013 — Local Google AI Pro execution via unmodified Antigravity CLI (`agy`) with Gemini CLI (`gemini`) compatibility
+**Status:** Proposed
+**Context:** Research for `T1.6.1` (`#29`, Dec 20, 2026) confirmed that on June 18, 2026 Google
+retired consumer personal-account ("Sign in with Google" / Google AI Pro / Google One) OAuth access
+from standalone **Gemini CLI (`gemini`)** and transitioned consumer users to **Antigravity CLI
+(`agy`)**. Standalone `gemini` continues to work for `GEMINI_API_KEY`, Vertex AI, and enterprise
+Gemini Code Assist accounts. Furthermore, Google's revised Antigravity Additional Terms of Service
+(Dec 1, 2026) and official FAQ explicitly permit invoking the unmodified `agy` CLI in headless mode
+(`agy -p --output-format json`) from another harness/companion on a personal account, while
+prohibiting OAuth token extraction, raw model-proxy repurposing, and multi-account pooling.
+**Decision:**
+1. Implement `:desktop`'s local Google agent runner (`T1.6.2`) using a configurable subprocess
+   `AgentProvider` that supports **both** unmodified official CLIs via headless `-p` /
+   `--output-format json`:
+   - **`agy` (Antigravity CLI)** — default binary for personal Google AI Pro subscriptions (passes
+     `--print-timeout` and `--sandbox`; relies on `agy`'s own cached interactive sign-in).
+   - **`gemini` (Gemini CLI)** — drop-in alternative when the user configures `GEMINI_API_KEY`,
+     Vertex AI, or an enterprise Code Assist license.
+2. Enforce strict ToS guardrails in code (documented in [`docs/LOCAL-AGENT-CLI.md`](LOCAL-AGENT-CLI.md)):
+   - Never read, copy, store, or forward Google/Antigravity OAuth tokens outside the official CLI.
+   - Delegate full workspace turns to the official CLI — never use it as a raw inference proxy.
+   - Single-user personal account only; bounded poll cadence and per-repo concurrency of 1.
+**Consequences:**
+- Google AI Pro subscribers can run local v1 Gemini/Antigravity agent turns immediately without
+  paying separate API-key fees, fulfilling ADR-007 and R6.
+- No extra cloud services or SDK dependencies are added; both CLIs share one clean subprocess
+  adapter inside `:desktop`.
+- `docs/CONSTRAINTS.md` and `docs/LOCAL-AGENT-CLI.md` capture dated external facts so future CLI
+  changes are easy to re-verify.
+
+

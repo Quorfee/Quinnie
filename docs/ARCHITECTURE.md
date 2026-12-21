@@ -163,10 +163,13 @@ sequenceDiagram
 | Antigravity | Local, if it can be driven non-interactively (open question) | Machine-local tool |
 
 ## 6. Open questions
-- How exactly does the desktop companion trigger Gemini CLI / Antigravity non-interactively,
-  and do Google's terms permit unattended use of a consumer subscription?
-- Which forge API endpoint gives a personal account's Actions usage for the allowance tile?
-- Structured format for agent "A/B/C" options in comments (proposal: fenced block with
-  `companion-options` info string, parsed by the phone).
-- Does the desktop companion need to be native, or can it stay web/PWA? (No macOS
-  packaging on hosted CI either way.)
+- ~~How exactly does the desktop companion trigger Gemini CLI / Antigravity non-interactively,
+  and do Google's terms permit unattended use of a consumer subscription?~~ **Resolved (Dec 2026):**
+  See [`docs/LOCAL-AGENT-CLI.md`](LOCAL-AGENT-CLI.md), [`docs/CONSTRAINTS.md`](CONSTRAINTS.md),
+  and **ADR-013** (unmodified `agy -p --output-format json` for Google AI Pro + `gemini -p --output-format json`
+  for API key / enterprise; ToS explicitly permits headless subprocess invocation without OAuth token reuse).
+- Which forge API endpoint gives a personal account's Actions usage for the allowance tile? *(Deferred to v2 — R9.)*
+- ~~Structured format for agent "A/B/C" options in comments.~~ **Resolved:** Specified in
+  [`docs/OPTIONS-BLOCK.md`](OPTIONS-BLOCK.md) (`companion-options` fenced JSON block).
+- ~~Does the desktop companion need to be native, or can it stay web/PWA?~~ **Resolved:**
+  Kotlin/JVM CLI/daemon in `:desktop` (**ADR-012**).
