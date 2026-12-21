@@ -2,6 +2,18 @@
 
 Release builds are **manual** — there is no release workflow on push or PR (AGENTS.md).
 
+## Quick trial: download debug APKs from CI
+Every CI run uploads a `debug-apks` artifact (kept 14 days) containing the phone and
+watch debug APKs. GitHub → **Actions** → pick a green **CI** run → **Artifacts** →
+`debug-apks`, then unzip and:
+```bash
+adb install -r phone/build/outputs/apk/debug/phone-debug.apk
+adb -s <watch-ip:port> install -r watch/build/outputs/apk/debug/watch-debug.apk
+```
+Always install phone and watch APKs **from the same run**: each runner signs with its
+own throwaway debug key, so mixing runs (or upgrading from a different run) fails with
+a signature mismatch — uninstall first. For a stable key, use the release build below.
+
 ## 1. Prerequisites
 - JDK 17, Android SDK (set `sdk.dir` in `local.properties`, never committed).
 - Pixel phone + Pixel Watch paired, with developer options / ADB debugging enabled.
