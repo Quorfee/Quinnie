@@ -28,11 +28,15 @@ import com.quorfee.quinnie.phone.profiles.ProfilesController
 import com.quorfee.quinnie.phone.profiles.ProfilesScreen
 import com.quorfee.quinnie.phone.projects.ProjectsController
 import com.quorfee.quinnie.phone.projects.ProjectsScreen
+import com.quorfee.quinnie.phone.prs.PullRequestsController
+import com.quorfee.quinnie.phone.prs.PullRequestsScreen
+import com.quorfee.quinnie.phone.prs.PullRequestsUiState
 import com.quorfee.quinnie.phone.ui.theme.QuinniePhoneTheme
 import kotlinx.coroutines.launch
 
 private enum class PhoneTab {
     DECISIONS,
+    PULL_REQUESTS,
     PROJECTS,
     PROFILES,
 }
@@ -45,6 +49,15 @@ class MainActivity : ComponentActivity() {
     private val decisionsController: DecisionsController by lazy {
         DecisionsController(
             dispatcher = pollingRuntime.decisionDispatcher,
+            pollNow = pollingRuntime::pollNow,
+        )
+    }
+
+    private val pullRequestsController: PullRequestsController by lazy {
+        PullRequestsController(
+            configStore = pollingRuntime.storage.configStore,
+            secretStore = pollingRuntime.storage.secretStore,
+            providerCache = pollingRuntime.providerCache,
             pollNow = pollingRuntime::pollNow,
         )
     }
@@ -79,10 +92,15 @@ class MainActivity : ComponentActivity() {
                 val pollState by pollingRuntime.state.collectAsState()
                 val pendingConfirmations by pollingRuntime.decisionDispatcher.pendingConfirmations.collectAsState()
                 val decisionsLocalState by decisionsController.localState.collectAsState()
+                val pullRequestsLocalState by pullRequestsController.localState.collectAsState()
                 val decisionsState = DecisionsUiState.combine(
                     pollState = pollState,
                     confirmations = pendingConfirmations,
                     local = decisionsLocalState,
+                )
+                val pullRequestsState = PullRequestsUiState.combine(
+                    pollState = pollState,
+                    local = pullRequestsLocalState,
                 )
                 val projectsState by projectsController.state.collectAsState()
                 val profilesState by profilesController.state.collectAsState()
@@ -94,7 +112,9 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(selectedTab) {
                     when (selectedTab) {
-                        PhoneTab.DECISIONS -> Unit
+                        PhoneTab.DECISIONS,
+                        PhoneTab.PULL_REQUESTS,
+                        -> Unit
                         PhoneTab.PROJECTS -> projectsController.load()
                         PhoneTab.PROFILES -> profilesController.load()
                     }
@@ -113,6 +133,20 @@ class MainActivity : ComponentActivity() {
                                         stringResource(id = R.string.nav_decisions_count, count)
                                     } else {
                                         stringResource(id = R.string.nav_decisions)
+                                    }
+                                    Text(text = text)
+                                },
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == PhoneTab.PULL_REQUESTS,
+                                onClick = { selectedTab = PhoneTab.PULL_REQUESTS },
+                                icon = {},
+                                label = {
+                                    val count = pullRequestsState.pullRequests.size
+                                    val text = if (count > 0) {
+                                        stringResource(id = R.string.nav_prs_count, count)
+                                    } else {
+                                        stringResource(id = R.string.nav_prs)
                                     }
                                     Text(text = text)
                                 },
@@ -145,6 +179,23 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { decisionsController.sendCustomReply(decision) }
                             },
                             onDismissBanner = decisionsController::clearBanner,
+                            modifier = Modifier.padding(outerPadding),
+                        )
+
+                        PhoneTab.PULL_REQUESTS -> PullRequestsScreen(
+                            state = pullRequestsState,
+                            onRefresh = { scope.launch { pullRequestsController.refresh() } },
+                            onOpenProjects = { selectedTab = PhoneTab.PROJECTS },
+                            onOpenPullRequest = pullRequestsController::openPullRequest,
+                            onClosePullRequest = pullRequestsController::closePullRequest,
+                            onOpenDiff = { summary ->
+                                scope.launch { pullRequestsController.openDiffFor(summary) }
+                            },
+                            onUpdateReviewBody = pullRequestsController::updateReviewBody,
+                            onSubmitReview = { summary, verdict ->
+                                scope.launch { pullRequestsController.submitReview(summary, verdict) }
+                            },
+                            onDismissBanner = pullRequestsController::clearBanner,
                             modifier = Modifier.padding(outerPadding),
                         )
 
