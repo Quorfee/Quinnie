@@ -7,8 +7,8 @@ Every CI run uploads a `debug-apks` artifact (kept 14 days) containing the phone
 watch debug APKs. GitHub → **Actions** → pick a green **CI** run → **Artifacts** →
 `debug-apks`, then unzip and:
 ```bash
-adb install -r phone-debug.apk
-adb -s <watch-ip:port> install -r watch-debug.apk
+adb install -r phone/build/outputs/apk/debug/phone-debug.apk
+adb -s <watch-ip:port> install -r watch/build/outputs/apk/debug/watch-debug.apk
 ```
 Always install phone and watch APKs **from the same run**: each runner signs with its
 own throwaway debug key, so mixing runs (or upgrading from a different run) fails with
