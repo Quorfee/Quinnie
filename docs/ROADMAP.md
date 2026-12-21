@@ -21,7 +21,7 @@
 - [x] Watch tile showing active project + pending decision count
 - [x] Cost classification from `runs-on:` + phone confirmation for high cost (R5)
 - [x] Desktop companion: local runner for **Gemini CLI** (R6)
-- [ ] **Claude**: hosted CI via GitHub Action with subscription token, or local (R7)
+- [x] **Claude**: hosted CI via GitHub Action with subscription token, or local (R7)
 
 **Success criterion:** over 2–3 weeks, the user regularly unblocks agents from the watch.
 If not, stop and reassess before v2.

@@ -42,6 +42,7 @@ import com.quorfee.quinnie.phone.R
 import com.quorfee.quinnie.shared.model.CommentTarget
 import com.quorfee.quinnie.shared.model.DecisionOption
 import com.quorfee.quinnie.shared.model.PendingDecision
+import com.quorfee.quinnie.shared.model.RunLocation
 import com.quorfee.quinnie.shared.model.WorkflowCost
 import com.quorfee.quinnie.shared.protocol.OptionsBlockProtocol
 
@@ -153,6 +154,7 @@ fun DecisionsScreen(
                     val isBusy = state.sendingDecisionId == decision.decisionId
                     DecisionCard(
                         decision = decision,
+                        runLocation = state.agentRunLocations[decision.agent],
                         highCostWorkflows = repoCosts,
                         isBusy = isBusy,
                         customDraft = state.customReplyDrafts[decision.decisionId].orEmpty(),
@@ -265,6 +267,7 @@ fun HighCostConfirmationDialog(
 @Composable
 private fun DecisionCard(
     decision: PendingDecision,
+    runLocation: RunLocation?,
     highCostWorkflows: List<WorkflowCost>,
     isBusy: Boolean,
     customDraft: String,
@@ -275,6 +278,11 @@ private fun DecisionCard(
     val targetLabel = when (val target = decision.target) {
         is CommentTarget.IssueTarget -> "${target.repo.fullName} #${target.number}"
         is CommentTarget.PullRequestTarget -> "${target.repo.fullName} PR #${target.number}"
+    }
+    val agentChipLabel = when (runLocation) {
+        RunLocation.HOSTED_CI -> "@${OptionsBlockProtocol.agentHandle(decision.agent)} · ${stringResource(id = R.string.agent_mode_hosted_ci)}"
+        RunLocation.LOCAL -> "@${OptionsBlockProtocol.agentHandle(decision.agent)} · ${stringResource(id = R.string.agent_mode_local)}"
+        null -> "@${OptionsBlockProtocol.agentHandle(decision.agent)}"
     }
 
     Card(
@@ -300,7 +308,7 @@ private fun DecisionCard(
                 AssistChip(
                     onClick = {},
                     enabled = false,
-                    label = { Text(text = "@${OptionsBlockProtocol.agentHandle(decision.agent)}") },
+                    label = { Text(text = agentChipLabel) },
                 )
             }
 

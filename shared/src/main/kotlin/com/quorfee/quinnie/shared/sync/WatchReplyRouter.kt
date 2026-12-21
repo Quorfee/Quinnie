@@ -2,17 +2,19 @@ package com.quorfee.quinnie.shared.sync
 
 import com.quorfee.quinnie.shared.model.PendingDecision
 import com.quorfee.quinnie.shared.model.QuinnieConfig
+import com.quorfee.quinnie.shared.model.RunLocation
 import com.quorfee.quinnie.shared.model.WorkflowCost
 import com.quorfee.quinnie.shared.protocol.OptionsBlockProtocol
 
 /**
- * Disposition produced on Phone when an incoming reply arrives from Watch (R1, R3, R5, ADR-010).
+ * Disposition produced on Phone when an incoming reply arrives from Watch (R1, R3, R5, R7, ADR-010).
  */
 sealed interface WatchReplyDisposition {
     /** Safe to dispatch immediately to the forge via `ForgeProvider.comment(...)`. */
     data class DispatchNow(
         val decision: PendingDecision,
         val formattedCommentBody: String,
+        val runsWhere: RunLocation? = null,
     ) : WatchReplyDisposition
 
     /**
@@ -23,6 +25,7 @@ sealed interface WatchReplyDisposition {
         val decision: PendingDecision,
         val formattedCommentBody: String,
         val highCostWorkflows: List<WorkflowCost>,
+        val runsWhere: RunLocation? = null,
     ) : WatchReplyDisposition
 
     /** Reply is stale, invalid, or mismatched with the active project — must NOT be posted. */
@@ -38,6 +41,7 @@ sealed interface WatchReplyDisposition {
  * - R3: Active project must exist and match `envelope.projectId`.
  * - R1: Decision must still be pending and option/voice reply must pass [OptionsBlockProtocol].
  * - R5 / ADR-010: High-cost repos are never silently dispatched from a single wrist tap.
+ * - R7 / ADR-007: Resolves the project's `AgentAssignment.runsWhere` routing target (`LOCAL` vs `HOSTED_CI`).
  */
 object WatchReplyRouter {
 
@@ -67,6 +71,8 @@ object WatchReplyRouter {
             return WatchReplyDisposition.Rejected(e.message ?: "Invalid decision reply")
         }
 
+        val runsWhere = activeProject.assignmentFor(decision.agent)?.runsWhere
+
         val targetRepoConfig = activeProject.repos.firstOrNull {
             it.forge == decision.target.repo.forge &&
                 it.owner.equals(decision.target.repo.owner, ignoreCase = true) &&
@@ -79,11 +85,13 @@ object WatchReplyRouter {
                 decision = decision,
                 formattedCommentBody = formattedComment,
                 highCostWorkflows = highCostWorkflows,
+                runsWhere = runsWhere,
             )
         } else {
             WatchReplyDisposition.DispatchNow(
                 decision = decision,
                 formattedCommentBody = formattedComment,
+                runsWhere = runsWhere,
             )
         }
     }

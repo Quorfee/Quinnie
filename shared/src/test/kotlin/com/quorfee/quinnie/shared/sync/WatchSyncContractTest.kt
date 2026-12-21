@@ -179,4 +179,60 @@ class WatchSyncContractTest {
         )
         assertTrue(r4 is WatchReplyDisposition.Rejected)
     }
+
+    @Test
+    fun routerResolvesClaudeRunsWhereForLocalAndHostedCi() {
+        val hostedProject = Project(
+            id = "proj-hosted",
+            name = "HostedClaude",
+            profileId = profile.id,
+            repos = listOf(linuxRepo, macRepo),
+            agentAssignments = listOf(
+                com.quorfee.quinnie.shared.model.AgentAssignment(
+                    AgentKind.CLAUDE,
+                    com.quorfee.quinnie.shared.model.RunLocation.HOSTED_CI,
+                ),
+            ),
+        )
+        val hostedConfig = QuinnieConfig(
+            profiles = listOf(profile),
+            projects = listOf(hostedProject),
+            activeProjectId = hostedProject.id,
+        )
+
+        val lowCostHosted = WatchReplyRouter.route(
+            hostedConfig,
+            listOf(sampleDecision(projectId = hostedProject.id, repo = linuxRepo)),
+            WatchDecisionReplyEnvelope(projectId = hostedProject.id, reply = DecisionReply.SelectedOption("dec-1", "A")),
+        ) as WatchReplyDisposition.DispatchNow
+        assertEquals(com.quorfee.quinnie.shared.model.RunLocation.HOSTED_CI, lowCostHosted.runsWhere)
+
+        val highCostHosted = WatchReplyRouter.route(
+            hostedConfig,
+            listOf(sampleDecision(projectId = hostedProject.id, repo = macRepo)),
+            WatchDecisionReplyEnvelope(projectId = hostedProject.id, reply = DecisionReply.SelectedOption("dec-1", "A")),
+        ) as WatchReplyDisposition.RequiresPhoneConfirmation
+        assertEquals(com.quorfee.quinnie.shared.model.RunLocation.HOSTED_CI, highCostHosted.runsWhere)
+
+        val localProject = hostedProject.copy(
+            id = "proj-local",
+            agentAssignments = listOf(
+                com.quorfee.quinnie.shared.model.AgentAssignment(
+                    AgentKind.CLAUDE,
+                    com.quorfee.quinnie.shared.model.RunLocation.LOCAL,
+                ),
+            ),
+        )
+        val localConfig = QuinnieConfig(
+            profiles = listOf(profile),
+            projects = listOf(localProject),
+            activeProjectId = localProject.id,
+        )
+        val localDispatch = WatchReplyRouter.route(
+            localConfig,
+            listOf(sampleDecision(projectId = localProject.id, repo = linuxRepo)),
+            WatchDecisionReplyEnvelope(projectId = localProject.id, reply = DecisionReply.SelectedOption("dec-1", "B")),
+        ) as WatchReplyDisposition.DispatchNow
+        assertEquals(com.quorfee.quinnie.shared.model.RunLocation.LOCAL, localDispatch.runsWhere)
+    }
 }

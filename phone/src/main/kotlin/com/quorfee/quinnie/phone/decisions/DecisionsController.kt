@@ -2,9 +2,11 @@ package com.quorfee.quinnie.phone.decisions
 
 import com.quorfee.quinnie.phone.polling.PollOutcome
 import com.quorfee.quinnie.phone.polling.PollRuntimeState
+import com.quorfee.quinnie.shared.model.AgentKind
 import com.quorfee.quinnie.shared.model.DecisionOption
 import com.quorfee.quinnie.shared.model.DecisionReply
 import com.quorfee.quinnie.shared.model.PendingDecision
+import com.quorfee.quinnie.shared.model.RunLocation
 import com.quorfee.quinnie.shared.model.WorkflowCost
 import com.quorfee.quinnie.shared.sync.WatchDecisionReplyEnvelope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,13 +22,14 @@ data class DecisionsLocalUiState(
 )
 
 /**
- * Composed UI state for the Phone pending-decisions screen (T1.4.2, R1, R3, R5).
+ * Composed UI state for the Phone pending-decisions screen (T1.4.2, R1, R3, R5, R7).
  */
 data class DecisionsUiState(
     val activeProjectName: String? = null,
     val isPolling: Boolean = false,
     val pendingDecisions: List<PendingDecision> = emptyList(),
     val highCostWorkflowsByRepo: Map<String, List<WorkflowCost>> = emptyMap(),
+    val agentRunLocations: Map<AgentKind, RunLocation> = emptyMap(),
     val pendingConfirmations: List<PendingCostConfirmation> = emptyList(),
     val sendingDecisionId: String? = null,
     val customReplyDrafts: Map<String, String> = emptyMap(),
@@ -46,11 +49,15 @@ data class DecisionsUiState(
             val highCostByRepo = result?.project?.repos
                 ?.associate { it.fullName to it.highCostWorkflows }
                 .orEmpty()
+            val runLocations = result?.project?.agentAssignments
+                ?.associate { it.agent to it.runsWhere }
+                .orEmpty()
             return DecisionsUiState(
                 activeProjectName = result?.project?.name,
                 isPolling = pollState.isPolling,
                 pendingDecisions = result?.pendingDecisions.orEmpty(),
                 highCostWorkflowsByRepo = highCostByRepo,
+                agentRunLocations = runLocations,
                 pendingConfirmations = confirmations,
                 sendingDecisionId = local.sendingDecisionId,
                 customReplyDrafts = local.customReplyDrafts,
@@ -62,7 +69,7 @@ data class DecisionsUiState(
 }
 
 /**
- * Controller handling Phone pending-decision interactions and R5 confirmation actions (T1.4.2).
+ * Controller handling Phone pending-decision interactions and R5 confirmation actions (T1.4.2, T1.7.2).
  */
 class DecisionsController(
     private val dispatcher: DecisionDispatcher,
@@ -133,7 +140,7 @@ class DecisionsController(
             is DispatchOutcome.Dispatched -> _localState.update {
                 it.copy(
                     sendingDecisionId = null,
-                    statusMessage = "Confirmed high-cost CI action and posted reply.",
+                    statusMessage = formatDispatchStatus("Confirmed high-cost CI action and posted reply.", outcome.runsWhere),
                     errorMessage = null,
                 )
             }
@@ -178,7 +185,11 @@ class DecisionsController(
         val outcome = dispatcher.submitReply(envelope, ReplyOrigin.PHONE)
         when (outcome) {
             is DispatchOutcome.Dispatched -> _localState.update {
-                it.copy(sendingDecisionId = null, statusMessage = successLabel, errorMessage = null)
+                it.copy(
+                    sendingDecisionId = null,
+                    statusMessage = formatDispatchStatus(successLabel, outcome.runsWhere),
+                    errorMessage = null,
+                )
             }
             is DispatchOutcome.AwaitingCostConfirmation -> _localState.update {
                 it.copy(sendingDecisionId = null, statusMessage = null, errorMessage = null)
@@ -191,5 +202,11 @@ class DecisionsController(
             }
         }
         return outcome
+    }
+
+    private fun formatDispatchStatus(base: String, runsWhere: RunLocation?): String = when (runsWhere) {
+        RunLocation.HOSTED_CI -> "$base Triggered hosted CI."
+        RunLocation.LOCAL -> "$base Queued for local desktop runner."
+        null -> base
     }
 }

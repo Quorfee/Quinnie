@@ -6,6 +6,8 @@ import com.quorfee.quinnie.desktop.runner.DesktopRunnerDaemon
 import com.quorfee.quinnie.desktop.runner.FileProcessedRequestStore
 import com.quorfee.quinnie.desktop.runner.GoogleCliBackend
 import com.quorfee.quinnie.desktop.runner.JvmProcessRunner
+import com.quorfee.quinnie.desktop.runner.LocalClaudeAgentProvider
+import com.quorfee.quinnie.desktop.runner.LocalClaudeCliConfig
 import com.quorfee.quinnie.desktop.runner.LocalCliConfig
 import com.quorfee.quinnie.desktop.runner.LocalGeminiAgentProvider
 import com.quorfee.quinnie.desktop.runner.WorkspaceResolver
@@ -30,6 +32,7 @@ data class DesktopCliArgs(
     val statePath: File = defaultStateFile(),
     val workspaceRoot: File = File(System.getProperty("user.dir")),
     val cliBackend: GoogleCliBackend = GoogleCliBackend.ANTIGRAVITY_AGY,
+    val claudeExecutable: String = LocalClaudeCliConfig.DEFAULT_EXECUTABLE,
     val pollIntervalSeconds: Long = 30L,
     val once: Boolean = false,
     val inputFile: File? = null,
@@ -52,6 +55,7 @@ data class DesktopCliArgs(
             var statePath = defaultStateFile()
             var workspaceRoot = File(System.getProperty("user.dir"))
             var cliBackend = GoogleCliBackend.ANTIGRAVITY_AGY
+            var claudeExecutable = LocalClaudeCliConfig.DEFAULT_EXECUTABLE
             var pollIntervalSeconds = 30L
             var once = false
             var inputFile: File? = null
@@ -92,6 +96,9 @@ data class DesktopCliArgs(
                             "gemini", "gemini-cli" -> GoogleCliBackend.GEMINI_CLI
                             else -> throw IllegalArgumentException("Unsupported --cli value '$raw' (use 'agy' or 'gemini')")
                         }
+                    }
+                    "--claude-bin" -> {
+                        claudeExecutable = requireNotNull(args.getOrNull(++i)) { "--claude-bin requires an executable path" }
                     }
                     "--interval" -> {
                         pollIntervalSeconds = requireNotNull(args.getOrNull(++i)) { "--interval requires seconds" }.toLong()
@@ -135,6 +142,7 @@ data class DesktopCliArgs(
                 statePath = statePath,
                 workspaceRoot = workspaceRoot,
                 cliBackend = cliBackend,
+                claudeExecutable = claudeExecutable,
                 pollIntervalSeconds = pollIntervalSeconds,
                 once = once,
                 inputFile = inputFile,
@@ -365,6 +373,7 @@ class DesktopCliHandler(
         }
 
         val cliConfig = LocalCliConfig(backend = parsed.cliBackend)
+        val claudeConfig = LocalClaudeCliConfig(executable = parsed.claudeExecutable)
         val processRunner = JvmProcessRunner()
         val daemon = DesktopRunnerDaemon(
             configStore = storage.configStore,
@@ -380,6 +389,14 @@ class DesktopCliHandler(
                         workspaceResolver = workspaceResolver,
                         forgeProviderLookup = { forge },
                         kind = AgentKind.GEMINI,
+                    )
+                },
+                AgentKind.CLAUDE to { forge ->
+                    LocalClaudeAgentProvider(
+                        config = claudeConfig,
+                        processRunner = processRunner,
+                        workspaceResolver = workspaceResolver,
+                        forgeProviderLookup = { forge },
                     )
                 },
             ),
@@ -415,7 +432,7 @@ class DesktopCliHandler(
         out(
             """
             Usage:
-              quinnie-desktop run [--once] [--config <path>] [--state <path>] [--workspace <dir>] [--cli agy|gemini] [--interval <seconds>]
+              quinnie-desktop run [--once] [--config <path>] [--state <path>] [--workspace <dir>] [--cli agy|gemini] [--claude-bin <path>] [--interval <seconds>]
               quinnie-desktop config export [--config <path>] [--out <file>]
               quinnie-desktop config import --in <file|-> [--config <path>]
               quinnie-desktop config show [--config <path>]

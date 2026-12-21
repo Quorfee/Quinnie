@@ -101,7 +101,7 @@ class DesktopRunnerDaemon(
     private val forgeFactory: DesktopForgeFactory,
     private val workspaceResolver: WorkspaceResolver,
     private val processedStore: ProcessedRequestStore,
-    private val localProvidersByKind: Map<AgentKind, (ForgeProvider) -> LocalGeminiAgentProvider>,
+    private val localProvidersByKind: Map<AgentKind, (ForgeProvider) -> LocalTriggerableAgentProvider>,
     private val logger: (String) -> Unit = ::println,
 ) {
     private val cachedForges = mutableMapOf<String, ForgeProvider>()
