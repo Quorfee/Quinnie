@@ -2,10 +2,14 @@ package com.quorfee.quinnie.phone.decisions
 
 import com.quorfee.quinnie.phone.polling.ForgeProviderCache
 import com.quorfee.quinnie.phone.projects.ActiveProjectGuardException
+import com.quorfee.quinnie.shared.model.AgentKind
 import com.quorfee.quinnie.shared.model.CredentialKind
 import com.quorfee.quinnie.shared.model.PendingDecision
+import com.quorfee.quinnie.shared.model.RunLocation
 import com.quorfee.quinnie.shared.model.WorkflowCost
+import com.quorfee.quinnie.shared.provider.AgentInstruction
 import com.quorfee.quinnie.shared.provider.ForgeException
+import com.quorfee.quinnie.shared.provider.HostedCiClaudeAgentProvider
 import com.quorfee.quinnie.shared.storage.ConfigStore
 import com.quorfee.quinnie.shared.storage.SecretStore
 import com.quorfee.quinnie.shared.sync.WatchDecisionReplyEnvelope
@@ -31,6 +35,7 @@ data class PendingCostConfirmation(
     val decision: PendingDecision,
     val formattedCommentBody: String,
     val highCostWorkflows: List<WorkflowCost>,
+    val runsWhere: RunLocation? = null,
 ) {
     /** Human-readable runner summary naming every high-cost runner label (R5). */
     val runnerNamesSummary: String
@@ -41,7 +46,10 @@ data class PendingCostConfirmation(
 }
 
 sealed interface DispatchOutcome {
-    data class Dispatched(val decisionId: String) : DispatchOutcome
+    data class Dispatched(
+        val decisionId: String,
+        val runsWhere: RunLocation? = null,
+    ) : DispatchOutcome
     data class AwaitingCostConfirmation(val confirmation: PendingCostConfirmation) : DispatchOutcome
     data class Rejected(val reason: String) : DispatchOutcome
     data class Failed(val message: String) : DispatchOutcome
@@ -52,8 +60,8 @@ fun interface HighCostConfirmationNotifier {
 }
 
 /**
- * Unified decision-reply dispatcher on `:phone` enforcing R1, R3, and R5 (ADR-010) for both
- * Phone UI taps and incoming Watch replies (`MESSAGE_PATH_REPLY`).
+ * Unified decision-reply dispatcher on `:phone` enforcing R1, R3, R5 (ADR-010), and R7 (ADR-007)
+ * for both Phone UI taps and incoming Watch replies (`MESSAGE_PATH_REPLY`).
  */
 class DecisionDispatcher(
     private val configStore: ConfigStore,
@@ -96,6 +104,7 @@ class DecisionDispatcher(
                     decision = disposition.decision,
                     formattedCommentBody = disposition.formattedCommentBody,
                     highCostWorkflows = disposition.highCostWorkflows,
+                    runsWhere = disposition.runsWhere,
                 )
                 _pendingConfirmations.update { current ->
                     current.filterNot { it.id == confirmation.id } + confirmation
@@ -109,6 +118,7 @@ class DecisionDispatcher(
             is WatchReplyDisposition.DispatchNow -> postFormattedComment(
                 decision = disposition.decision,
                 formattedBody = disposition.formattedCommentBody,
+                runsWhere = disposition.runsWhere,
             )
         }
     }
@@ -123,6 +133,7 @@ class DecisionDispatcher(
         val outcome = postFormattedComment(
             decision = confirmation.decision,
             formattedBody = confirmation.formattedCommentBody,
+            runsWhere = confirmation.runsWhere,
         )
         if (outcome is DispatchOutcome.Dispatched || outcome is DispatchOutcome.Rejected) {
             _pendingConfirmations.update { current -> current.filterNot { it.id == confirmationId } }
@@ -138,6 +149,7 @@ class DecisionDispatcher(
     private suspend fun postFormattedComment(
         decision: PendingDecision,
         formattedBody: String,
+        runsWhere: RunLocation?,
     ): DispatchOutcome {
         return try {
             val config = configStore.load()
@@ -161,9 +173,23 @@ class DecisionDispatcher(
                     ?: throw ForgeException.Unauthorized("Token missing from keystore for '${profile.name}'.")
             }
 
-            forge.comment(decision.target, formattedBody)
+            val resolvedRunsWhere = activeProject.assignmentFor(decision.agent)?.runsWhere ?: runsWhere
+            if (decision.agent == AgentKind.CLAUDE && resolvedRunsWhere == RunLocation.HOSTED_CI) {
+                val hostedProvider = HostedCiClaudeAgentProvider(forgeProviderLookup = { forge })
+                hostedProvider.request(
+                    project = activeProject,
+                    instruction = AgentInstruction(
+                        repo = decision.target.repo,
+                        target = decision.target,
+                        prompt = formattedBody,
+                    ),
+                )
+            } else {
+                forge.comment(decision.target, formattedBody)
+            }
+
             runCatching { onDispatched() }
-            DispatchOutcome.Dispatched(decision.decisionId)
+            DispatchOutcome.Dispatched(decision.decisionId, runsWhere = resolvedRunsWhere)
         } catch (e: Exception) {
             DispatchOutcome.Failed(formatError(e))
         }

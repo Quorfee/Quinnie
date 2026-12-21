@@ -251,4 +251,120 @@ class DesktopRunnerDaemonTest {
             tempRoot.deleteRecursively()
         }
     }
+
+    @Test
+    fun claudeLocalAssignmentIsPickedUpByDesktopRunnerWithZeroHostedCi() = runBlocking {
+        val tempRoot = Files.createTempDirectory("quinnie-daemon-claude-local").toFile()
+        val checkoutDir = tempRoot.resolve("Quinnie").apply { mkdirs() }
+        try {
+            val configStore = InMemoryConfigStore(
+                sampleConfig(
+                    assignments = listOf(AgentAssignment(AgentKind.CLAUDE, RunLocation.LOCAL)),
+                ),
+            )
+            val secretStore = InMemorySecretStore(
+                mapOf(SecretStore.keystoreRefFor("personal", CredentialKind.FORGE_TOKEN) to "tok-desktop"),
+            )
+            val forge = FakeForge()
+            val issue = Issue(repo = repo, number = 33, title = "Claude runsWhere routing", author = "Quorfee")
+            forge.issues = listOf(issue)
+            forge.commentsByTarget[issue.commentTarget] = mutableListOf(
+                Comment("c-claude-local", issue.commentTarget, "Quorfee", "@claude implement routing locally", 100L),
+            )
+
+            val cliCommands = mutableListOf<List<String>>()
+            val processRunner = ProcessRunner { cmd, _, _ ->
+                cliCommands += cmd
+                ProcessExecutionResult(
+                    exitCode = 0,
+                    stdout = """{"type":"result","subtype":"success","is_error":false,"result":"Claude ran locally without hosted CI."}""",
+                    stderr = "",
+                )
+            }
+            val workspaceResolver = WorkspaceResolver { checkoutDir }
+            val daemon = DesktopRunnerDaemon(
+                configStore = configStore,
+                secretStore = secretStore,
+                forgeFactory = { _, _ -> forge },
+                workspaceResolver = workspaceResolver,
+                processedStore = FileProcessedRequestStore(tempRoot.resolve("processed.json")),
+                localProvidersByKind = mapOf(
+                    AgentKind.CLAUDE to { activeForge ->
+                        LocalClaudeAgentProvider(
+                            processRunner = processRunner,
+                            workspaceResolver = workspaceResolver,
+                            forgeProviderLookup = { activeForge },
+                        )
+                    },
+                ),
+                logger = {},
+            )
+
+            val first = daemon.pollOnce() as DaemonPollOutcome.Completed
+            assertEquals(1, first.dispatched.size)
+            assertEquals(AgentKind.CLAUDE, first.dispatched.single().agent)
+            assertEquals("c-claude-local", first.dispatched.single().triggerCommentId)
+            assertEquals("claude", cliCommands.single().first())
+            assertTrue(forge.commentsByTarget[issue.commentTarget]!!.any { it.body.contains("Claude ran locally without hosted CI.") })
+
+            // Second poll is idempotent
+            val second = daemon.pollOnce() as DaemonPollOutcome.Completed
+            assertTrue(second.dispatched.isEmpty())
+            assertEquals(1, cliCommands.size)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun claudeHostedCiAssignmentIsIgnoredEvenWhenLocalClaudeProviderIsRegistered() = runBlocking {
+        val tempRoot = Files.createTempDirectory("quinnie-daemon-claude-hosted").toFile()
+        val checkoutDir = tempRoot.resolve("Quinnie").apply { mkdirs() }
+        try {
+            val configStore = InMemoryConfigStore(
+                sampleConfig(
+                    assignments = listOf(AgentAssignment(AgentKind.CLAUDE, RunLocation.HOSTED_CI)),
+                ),
+            )
+            val secretStore = InMemorySecretStore(
+                mapOf(SecretStore.keystoreRefFor("personal", CredentialKind.FORGE_TOKEN) to "tok-desktop"),
+            )
+            val forge = FakeForge()
+            val issue = Issue(repo = repo, number = 33, title = "Hosted CI Claude", author = "Quorfee")
+            forge.issues = listOf(issue)
+            forge.commentsByTarget[issue.commentTarget] = mutableListOf(
+                Comment("c-claude-hosted", issue.commentTarget, "Quorfee", "@claude run in GitHub Actions", 100L),
+            )
+
+            var invoked = false
+            val workspaceResolver = WorkspaceResolver { checkoutDir }
+            val daemon = DesktopRunnerDaemon(
+                configStore = configStore,
+                secretStore = secretStore,
+                forgeFactory = { _, _ -> forge },
+                workspaceResolver = workspaceResolver,
+                processedStore = FileProcessedRequestStore(tempRoot.resolve("processed.json")),
+                localProvidersByKind = mapOf(
+                    AgentKind.CLAUDE to { activeForge ->
+                        LocalClaudeAgentProvider(
+                            processRunner = { _, _, _ ->
+                                invoked = true
+                                ProcessExecutionResult(0, "", "")
+                            },
+                            workspaceResolver = workspaceResolver,
+                            forgeProviderLookup = { activeForge },
+                        )
+                    },
+                ),
+                logger = {},
+            )
+
+            val outcome = daemon.pollOnce()
+            assertEquals(DaemonPollOutcome.NoLocalAgentsAssigned, outcome)
+            assertTrue(!invoked)
+            assertEquals(0, forge.forgeCalls)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
 }

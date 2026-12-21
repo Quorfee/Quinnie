@@ -120,7 +120,7 @@ class LocalGeminiAgentProvider(
     private val workspaceResolver: WorkspaceResolver,
     private val forgeProviderLookup: (Project) -> ForgeProvider,
     override val kind: AgentKind = AgentKind.GEMINI,
-) : AgentProvider {
+) : LocalTriggerableAgentProvider {
 
     override val id: String = when (config.backend) {
         GoogleCliBackend.ANTIGRAVITY_AGY -> "agy-cli-local"
@@ -138,7 +138,7 @@ class LocalGeminiAgentProvider(
         triggerCommentId = null,
     )
 
-    suspend fun executeWithTrigger(
+    override suspend fun executeWithTrigger(
         project: Project,
         instruction: AgentInstruction,
         triggerCommentId: String?,

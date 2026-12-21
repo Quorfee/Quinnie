@@ -255,4 +255,147 @@ class DecisionDispatcherTest {
         assertTrue(outcome is DispatchOutcome.Rejected)
         assertTrue(fx.forge.postedComments.isEmpty())
     }
+
+    @Test
+    fun claudeHostedCiHonorsR5CostGateAndDispatchesViaHostedProvider() = runBlocking {
+        val repo = RepoRef(
+            forge = "github",
+            owner = "Quorfee",
+            name = "Quinnie",
+            workflowCosts = listOf(
+                WorkflowCost("release.yml", "macos-15", RunnerOs.MACOS, CostClass.HIGH),
+            ),
+        )
+        val profile = Profile(
+            id = "personal",
+            name = "Personal",
+            forge = "github",
+            credentials = listOf(
+                CredentialRef(
+                    profileId = "personal",
+                    kind = CredentialKind.FORGE_TOKEN,
+                    keystoreRef = SecretStore.keystoreRefFor("personal", CredentialKind.FORGE_TOKEN),
+                ),
+            ),
+        )
+        val project = Project(
+            id = "proj-quinnie",
+            name = "Quinnie",
+            profileId = "personal",
+            repos = listOf(repo),
+            agentAssignments = listOf(
+                com.quorfee.quinnie.shared.model.AgentAssignment(
+                    AgentKind.CLAUDE,
+                    com.quorfee.quinnie.shared.model.RunLocation.HOSTED_CI,
+                ),
+            ),
+        )
+        val decision = PendingDecision(
+            decisionId = "dec-r7-hosted",
+            projectId = "proj-quinnie",
+            target = CommentTarget.PullRequestTarget(repo, 77),
+            agent = AgentKind.CLAUDE,
+            prompt = "Run release check?",
+            options = listOf(DecisionOption("A", "Yes"), DecisionOption("B", "No")),
+            allowVoice = true,
+            sourceCommentId = "c-10",
+            createdAtEpochMillis = 600L,
+        )
+        val forge = RecordingForgeProvider()
+        val dispatcher = DecisionDispatcher(
+            configStore = InMemoryConfigStore(
+                QuinnieConfig(
+                    profiles = listOf(profile),
+                    projects = listOf(project),
+                    activeProjectId = project.id,
+                ),
+            ),
+            secretStore = InMemorySecretStore(
+                mapOf(SecretStore.keystoreRefFor("personal", CredentialKind.FORGE_TOKEN) to "tok-r7"),
+            ),
+            providerCache = ForgeProviderCache { _, _ -> forge },
+            pendingDecisionsProvider = { listOf(decision) },
+        )
+
+        val envelope = WatchDecisionReplyEnvelope(
+            projectId = project.id,
+            reply = DecisionReply.SelectedOption(decision.decisionId, "A"),
+        )
+        val intercepted = dispatcher.submitReply(envelope, ReplyOrigin.WATCH) as DispatchOutcome.AwaitingCostConfirmation
+        assertEquals(com.quorfee.quinnie.shared.model.RunLocation.HOSTED_CI, intercepted.confirmation.runsWhere)
+        assertEquals("macos-15", intercepted.confirmation.runnerNamesSummary)
+        assertTrue(forge.postedComments.isEmpty())
+
+        val dispatched = dispatcher.confirmHighCost(intercepted.confirmation.id) as DispatchOutcome.Dispatched
+        assertEquals(com.quorfee.quinnie.shared.model.RunLocation.HOSTED_CI, dispatched.runsWhere)
+        assertEquals(1, forge.postedComments.size)
+        assertTrue(forge.postedComments.single().second.startsWith("@claude choose A"))
+    }
+
+    @Test
+    fun claudeLocalAssignmentDispatchesCommentWithLocalRoute() = runBlocking {
+        val repo = RepoRef("github", "Quorfee", "Quinnie", workflowCosts = emptyList())
+        val profile = Profile(
+            id = "personal",
+            name = "Personal",
+            forge = "github",
+            credentials = listOf(
+                CredentialRef(
+                    profileId = "personal",
+                    kind = CredentialKind.FORGE_TOKEN,
+                    keystoreRef = SecretStore.keystoreRefFor("personal", CredentialKind.FORGE_TOKEN),
+                ),
+            ),
+        )
+        val project = Project(
+            id = "proj-quinnie",
+            name = "Quinnie",
+            profileId = "personal",
+            repos = listOf(repo),
+            agentAssignments = listOf(
+                com.quorfee.quinnie.shared.model.AgentAssignment(
+                    AgentKind.CLAUDE,
+                    com.quorfee.quinnie.shared.model.RunLocation.LOCAL,
+                ),
+            ),
+        )
+        val decision = PendingDecision(
+            decisionId = "dec-r7-local",
+            projectId = "proj-quinnie",
+            target = CommentTarget.IssueTarget(repo, 33),
+            agent = AgentKind.CLAUDE,
+            prompt = "Choose next step",
+            options = listOf(DecisionOption("A", "Run locally"), DecisionOption("B", "Wait")),
+            allowVoice = true,
+            sourceCommentId = "c-20",
+            createdAtEpochMillis = 700L,
+        )
+        val forge = RecordingForgeProvider()
+        val dispatcher = DecisionDispatcher(
+            configStore = InMemoryConfigStore(
+                QuinnieConfig(
+                    profiles = listOf(profile),
+                    projects = listOf(project),
+                    activeProjectId = project.id,
+                ),
+            ),
+            secretStore = InMemorySecretStore(
+                mapOf(SecretStore.keystoreRefFor("personal", CredentialKind.FORGE_TOKEN) to "tok-r7"),
+            ),
+            providerCache = ForgeProviderCache { _, _ -> forge },
+            pendingDecisionsProvider = { listOf(decision) },
+        )
+
+        val dispatched = dispatcher.submitReply(
+            WatchDecisionReplyEnvelope(
+                projectId = project.id,
+                reply = DecisionReply.SelectedOption(decision.decisionId, "A"),
+            ),
+            ReplyOrigin.PHONE,
+        ) as DispatchOutcome.Dispatched
+
+        assertEquals(com.quorfee.quinnie.shared.model.RunLocation.LOCAL, dispatched.runsWhere)
+        assertEquals(1, forge.postedComments.size)
+        assertTrue(forge.postedComments.single().second.startsWith("@claude choose A"))
+    }
 }
