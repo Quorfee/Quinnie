@@ -16,10 +16,11 @@
 | Agent | Subscription auth in hosted CI? | Notes | Checked |
 |---|---|---|---|
 | Claude (Claude Code GitHub Action) | **Yes** — `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` (Pro/Max/Team/Enterprise) | Token is tied to the subscription of whoever generated it | Dec 2026 |
-| Gemini (run-gemini-cli Action) | **No documented route** — CI uses `GEMINI_API_KEY` or Workload Identity Federation | Google AI Pro/Ultra sign-in is documented for **local** Gemini CLI use → run locally | Dec 2026 |
+| Antigravity CLI (`agy`) / Google AI Pro | **Local only** — uses locally cached interactive Google sign-in | Replaced standalone `gemini` CLI for unpaid/Google One/Google AI Pro users on **June 18, 2026**. Headless `agy -p --output-format json` is officially supported & permitted by ToS (see `docs/LOCAL-AGENT-CLI.md` & ADR-013) | Dec 2026 |
+| Gemini CLI (`gemini`) | **API key / Vertex AI / Enterprise only** — consumer Google One OAuth retired June 18, 2026 | Headless `gemini -p --output-format json` remains supported for `GEMINI_API_KEY`, Vertex AI, and enterprise Code Assist accounts | Dec 2026 |
 | Copilot | Requires Copilot plan; limited BYOK | Copilot code review consumes Actions minutes on private repos | Dec 2026 |
 
-**To verify:** whether Google's terms allow unattended/automated local use of a consumer subscription.
+**Verified (Dec 20, 2026 — see [`docs/LOCAL-AGENT-CLI.md`](LOCAL-AGENT-CLI.md) & ADR-013):** Google's Antigravity Additional Terms of Service (revised Dec 1, 2026) and FAQ explicitly **permit** invoking the unmodified `agy` CLI in headless mode (`agy -p`) from another harness/companion on your own personal account. Extracting/reusing OAuth tokens outside the official CLI, repurposing the CLI as a raw model proxy for an external agent loop, or pooling/sharing personal accounts is **prohibited** and blocked by design in `:desktop`.
 
 ## GitHub Actions cost (personal accounts)
 
