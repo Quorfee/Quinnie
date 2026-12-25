@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class DecisionsLocalUiState(
-    val sendingDecisionId: String? = null,
+    val sendingDecisionKey: String? = null,
     val customReplyDrafts: Map<String, String> = emptyMap(),
     val statusMessage: String? = null,
     val errorMessage: String? = null,
@@ -31,7 +31,7 @@ data class DecisionsUiState(
     val highCostWorkflowsByRepo: Map<String, List<WorkflowCost>> = emptyMap(),
     val agentRunLocations: Map<AgentKind, RunLocation> = emptyMap(),
     val pendingConfirmations: List<PendingCostConfirmation> = emptyList(),
-    val sendingDecisionId: String? = null,
+    val sendingDecisionKey: String? = null,
     val customReplyDrafts: Map<String, String> = emptyMap(),
     val statusMessage: String? = null,
     val errorMessage: String? = null,
@@ -59,7 +59,7 @@ data class DecisionsUiState(
                 highCostWorkflowsByRepo = highCostByRepo,
                 agentRunLocations = runLocations,
                 pendingConfirmations = confirmations,
-                sendingDecisionId = local.sendingDecisionId,
+                sendingDecisionKey = local.sendingDecisionKey,
                 customReplyDrafts = local.customReplyDrafts,
                 statusMessage = local.statusMessage,
                 errorMessage = local.errorMessage ?: pollState.lastError,
@@ -83,10 +83,10 @@ class DecisionsController(
         pollNow()
     }
 
-    fun updateCustomReplyDraft(decisionId: String, text: String) {
+    fun updateCustomReplyDraft(decisionKey: String, text: String) {
         _localState.update { current ->
             current.copy(
-                customReplyDrafts = current.customReplyDrafts + (decisionId to text),
+                customReplyDrafts = current.customReplyDrafts + (decisionKey to text),
                 errorMessage = null,
             )
         }
@@ -95,43 +95,45 @@ class DecisionsController(
     suspend fun selectOption(decision: PendingDecision, option: DecisionOption) {
         val envelope = WatchDecisionReplyEnvelope(
             projectId = decision.projectId,
+            decisionKey = decision.key,
             reply = DecisionReply.SelectedOption(
                 decisionId = decision.decisionId,
                 optionKey = option.key,
             ),
         )
-        dispatchFromPhone(decision.decisionId, envelope, successLabel = "Sent choice ${option.key}.")
+        dispatchFromPhone(decision.key, envelope, successLabel = "Sent choice ${option.key}.")
     }
 
     suspend fun sendCustomReply(decision: PendingDecision) {
-        val draft = _localState.value.customReplyDrafts[decision.decisionId]?.trim().orEmpty()
+        val draft = _localState.value.customReplyDrafts[decision.key]?.trim().orEmpty()
         if (draft.isEmpty()) {
             _localState.update { it.copy(errorMessage = "Enter a reply before sending.") }
             return
         }
         val envelope = WatchDecisionReplyEnvelope(
             projectId = decision.projectId,
+            decisionKey = decision.key,
             reply = DecisionReply.VoiceTranscript(
                 decisionId = decision.decisionId,
                 transcript = draft,
             ),
         )
-        val outcome = dispatchFromPhone(decision.decisionId, envelope, successLabel = "Reply sent.")
+        val outcome = dispatchFromPhone(decision.key, envelope, successLabel = "Reply sent.")
         if (outcome is DispatchOutcome.Dispatched || outcome is DispatchOutcome.AwaitingCostConfirmation) {
             _localState.update { current ->
-                current.copy(customReplyDrafts = current.customReplyDrafts - decision.decisionId)
+                current.copy(customReplyDrafts = current.customReplyDrafts - decision.key)
             }
         }
     }
 
     suspend fun confirmHighCost(confirmationId: String) {
-        val targetDecisionId = dispatcher.pendingConfirmations.value
+        val targetDecisionKey = dispatcher.pendingConfirmations.value
             .firstOrNull { it.id == confirmationId }
             ?.decision
-            ?.decisionId
+            ?.key
         _localState.update {
             it.copy(
-                sendingDecisionId = targetDecisionId,
+                sendingDecisionKey = targetDecisionKey,
                 errorMessage = null,
                 statusMessage = null,
             )
@@ -139,19 +141,19 @@ class DecisionsController(
         when (val outcome = dispatcher.confirmHighCost(confirmationId)) {
             is DispatchOutcome.Dispatched -> _localState.update {
                 it.copy(
-                    sendingDecisionId = null,
+                    sendingDecisionKey = null,
                     statusMessage = formatDispatchStatus("Confirmed high-cost CI action and posted reply.", outcome.runsWhere),
                     errorMessage = null,
                 )
             }
             is DispatchOutcome.Rejected -> _localState.update {
-                it.copy(sendingDecisionId = null, errorMessage = outcome.reason)
+                it.copy(sendingDecisionKey = null, errorMessage = outcome.reason)
             }
             is DispatchOutcome.Failed -> _localState.update {
-                it.copy(sendingDecisionId = null, errorMessage = outcome.message)
+                it.copy(sendingDecisionKey = null, errorMessage = outcome.message)
             }
             is DispatchOutcome.AwaitingCostConfirmation -> _localState.update {
-                it.copy(sendingDecisionId = null)
+                it.copy(sendingDecisionKey = null)
             }
         }
     }
@@ -171,13 +173,13 @@ class DecisionsController(
     }
 
     private suspend fun dispatchFromPhone(
-        decisionId: String,
+        decisionKey: String,
         envelope: WatchDecisionReplyEnvelope,
         successLabel: String,
     ): DispatchOutcome {
         _localState.update {
             it.copy(
-                sendingDecisionId = decisionId,
+                sendingDecisionKey = decisionKey,
                 errorMessage = null,
                 statusMessage = null,
             )
@@ -186,19 +188,19 @@ class DecisionsController(
         when (outcome) {
             is DispatchOutcome.Dispatched -> _localState.update {
                 it.copy(
-                    sendingDecisionId = null,
+                    sendingDecisionKey = null,
                     statusMessage = formatDispatchStatus(successLabel, outcome.runsWhere),
                     errorMessage = null,
                 )
             }
             is DispatchOutcome.AwaitingCostConfirmation -> _localState.update {
-                it.copy(sendingDecisionId = null, statusMessage = null, errorMessage = null)
+                it.copy(sendingDecisionKey = null, statusMessage = null, errorMessage = null)
             }
             is DispatchOutcome.Rejected -> _localState.update {
-                it.copy(sendingDecisionId = null, errorMessage = outcome.reason)
+                it.copy(sendingDecisionKey = null, errorMessage = outcome.reason)
             }
             is DispatchOutcome.Failed -> _localState.update {
-                it.copy(sendingDecisionId = null, errorMessage = outcome.message)
+                it.copy(sendingDecisionKey = null, errorMessage = outcome.message)
             }
         }
         return outcome

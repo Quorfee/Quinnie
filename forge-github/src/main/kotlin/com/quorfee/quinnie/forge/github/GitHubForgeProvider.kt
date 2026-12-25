@@ -163,6 +163,7 @@ class GitHubForgeProvider(
                 author = dto.user?.login ?: UNKNOWN_AUTHOR,
                 body = dto.body.orEmpty(),
                 createdAtEpochMillis = parseIsoEpochMillis(dto.createdAt),
+                authorIsTrusted = dto.authorAssociation?.uppercase() in TRUSTED_ASSOCIATIONS,
             )
         }
     }
@@ -179,6 +180,7 @@ class GitHubForgeProvider(
             author = dto.user?.login ?: UNKNOWN_AUTHOR,
             body = dto.body.orEmpty(),
             createdAtEpochMillis = parseIsoEpochMillis(dto.createdAt),
+            authorIsTrusted = dto.authorAssociation?.uppercase() in TRUSTED_ASSOCIATIONS,
         )
     }
 
@@ -409,6 +411,9 @@ class GitHubForgeProvider(
         const val USER_AGENT = "Quinnie/0.1"
         const val PAGE_SIZE = 100
         const val MAX_PAGES = 50
+
+        /** Same allow-list as docs/templates/claude-hosted-ci.yml. */
+        private val TRUSTED_ASSOCIATIONS = setOf("OWNER", "MEMBER", "COLLABORATOR")
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val NEXT_LINK_REGEX = Regex("""<([^>]+)>;\s*rel="next"""")

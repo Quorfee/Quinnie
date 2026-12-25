@@ -1,8 +1,6 @@
 package com.quorfee.quinnie.desktop.runner
 
 import com.quorfee.quinnie.shared.model.AgentKind
-import com.quorfee.quinnie.shared.model.CommentTarget
-import com.quorfee.quinnie.shared.model.DecisionReply
 import com.quorfee.quinnie.shared.model.Project
 import com.quorfee.quinnie.shared.model.RepoRef
 import com.quorfee.quinnie.shared.model.RunLocation
@@ -151,7 +149,7 @@ class LocalGeminiAgentProvider(
             "Configured checkout directory does not exist: ${checkoutDir.absolutePath}"
         }
 
-        val fullPrompt = buildPrompt(project, instruction)
+        val fullPrompt = AgentPromptBuilder.build(project, instruction, kind)
         val command = buildCommand(fullPrompt)
         val execution = processRunner.run(
             command = command,
@@ -218,36 +216,6 @@ class LocalGeminiAgentProvider(
                 add(model)
             }
         }
-    }
-
-    private fun buildPrompt(project: Project, instruction: AgentInstruction): String {
-        val targetLabel = when (val t = instruction.target) {
-            is CommentTarget.IssueTarget -> "issue #${t.number}"
-            is CommentTarget.PullRequestTarget -> "pull request #${t.number}"
-        }
-        val replyContext = when (val reply = instruction.reply) {
-            is DecisionReply.SelectedOption ->
-                "User selected option ${reply.optionKey} for decision '${reply.decisionId}'."
-            is DecisionReply.VoiceTranscript ->
-                "User replied to decision '${reply.decisionId}': ${reply.transcript}"
-            null -> null
-        }
-
-        return buildString {
-            appendLine("You are working on project '${project.name}' (${instruction.repo.fullName}, $targetLabel).")
-            if (replyContext != null) {
-                appendLine(replyContext)
-            }
-            appendLine()
-            appendLine("Request from forge comment:")
-            appendLine(instruction.prompt.trim())
-            appendLine()
-            appendLine(
-                "Return a concise status update suitable for posting as a forge comment. " +
-                    "If you need the user to choose next steps, include a valid fenced " +
-                    "`companion-options` JSON block (see docs/OPTIONS-BLOCK.md).",
-            )
-        }.trim()
     }
 
     private fun formatFailureComment(

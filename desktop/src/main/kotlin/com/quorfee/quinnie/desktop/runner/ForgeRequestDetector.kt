@@ -59,6 +59,8 @@ object ForgeRequestDetector {
 
     /**
      * Returns unhandled requests in [comments] directed at any agent in [localAgents], ignoring:
+     * - comments from anyone outside the repo: a request runs an agent on the user's own machine,
+     *   and on a public repo any stranger can comment,
      * - comments containing `<!-- quinnie-agent-run: ... -->` (daemon's own replies),
      * - comments whose IDs are already handled by a later `quinnie-agent-run` marker,
      * - comments whose IDs are already present in [processedCommentIds],
@@ -72,6 +74,7 @@ object ForgeRequestDetector {
         if (comments.isEmpty() || localAgents.isEmpty()) return emptyList()
 
         val sorted = comments
+            .filter { it.authorIsTrusted }
             .withIndex()
             .sortedWith(compareBy<IndexedValue<Comment>>({ it.value.createdAtEpochMillis }, { it.index }))
             .map { it.value }

@@ -150,7 +150,7 @@ class GitHubForgeProviderTest {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
-                .setBody("""[{"id":101,"body":"Pick A or B","user":{"login":"claude-bot"},"created_at":"2026-12-19T19:05:00Z"}]"""),
+                .setBody("""[{"id":101,"body":"Pick A or B","user":{"login":"claude-bot"},"created_at":"2026-12-19T19:05:00Z","author_association":"NONE"},{"id":103,"body":"@claude choose A","user":{"login":"Quorfee"},"created_at":"2026-12-19T19:05:30Z","author_association":"OWNER"}]"""),
         )
         // 4. comment
         server.enqueue(
@@ -182,8 +182,8 @@ class GitHubForgeProviderTest {
 
         val target = CommentTarget.PullRequestTarget(repo, 44)
         val comments = gh.listComments(target)
-        assertEquals(1, comments.size)
-        assertEquals("101", comments.single().id)
+        assertEquals(listOf("101", "103"), comments.map { it.id })
+        assertEquals(listOf(false, true), comments.map { it.authorIsTrusted })
 
         val posted = gh.comment(target, "@claude choose B")
         assertEquals("102", posted.id)

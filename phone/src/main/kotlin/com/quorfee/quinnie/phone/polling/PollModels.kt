@@ -81,10 +81,10 @@ data class PollNotificationDelta(
             result: ActiveProjectPollResult,
         ): PollNotificationDelta {
             val sameProject = previous.projectId == result.project.id
-            val previousDecisions = if (sameProject) previous.seenDecisionIds else emptySet()
+            val previousDecisions = if (sameProject) previous.seenDecisionKeys else emptySet()
             val previousPrs = if (sameProject) previous.seenPrSignatures else emptySet()
 
-            val newDecisions = result.pendingDecisions.filter { it.decisionId !in previousDecisions }
+            val newDecisions = result.pendingDecisions.filter { it.key !in previousDecisions }
             val newOrUpdatedPrs = result.pullRequests.filter { it.changeSignature !in previousPrs }
             return PollNotificationDelta(
                 newDecisions = newDecisions,
@@ -94,7 +94,7 @@ data class PollNotificationDelta(
 
         fun nextSeenState(result: ActiveProjectPollResult): PollSeenState = PollSeenState(
             projectId = result.project.id,
-            seenDecisionIds = result.pendingDecisions.map { it.decisionId }.toSet(),
+            seenDecisionKeys = result.pendingDecisions.map { it.key }.toSet(),
             seenPrSignatures = result.pullRequests.map { it.changeSignature }.toSet(),
         )
     }
@@ -115,13 +115,13 @@ sealed interface PollOutcome {
 }
 
 /**
- * Non-secret cache of previously seen decision IDs and PR update signatures so background
+ * Non-secret cache of previously seen decision keys and PR update signatures so background
  * WorkManager polls never fire duplicate notifications across process restarts.
  */
 @Serializable
 data class PollSeenState(
     val projectId: String? = null,
-    val seenDecisionIds: Set<String> = emptySet(),
+    val seenDecisionKeys: Set<String> = emptySet(),
     val seenPrSignatures: Set<String> = emptySet(),
 )
 

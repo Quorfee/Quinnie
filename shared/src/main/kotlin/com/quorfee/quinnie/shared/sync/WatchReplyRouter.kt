@@ -59,9 +59,17 @@ object WatchReplyRouter {
             )
         }
 
-        val decision = pendingDecisions.firstOrNull {
-            it.decisionId == envelope.reply.decisionId && it.projectId == activeProject.id
-        } ?: return WatchReplyDisposition.Rejected(
+        val matches = pendingDecisions.filter {
+            it.projectId == activeProject.id &&
+                it.decisionId == envelope.reply.decisionId &&
+                (envelope.decisionKey == null || it.key == envelope.decisionKey)
+        }
+        if (matches.size > 1) {
+            return WatchReplyDisposition.Rejected(
+                "Decision '${envelope.reply.decisionId}' is pending on more than one issue or PR",
+            )
+        }
+        val decision = matches.singleOrNull() ?: return WatchReplyDisposition.Rejected(
             "Decision '${envelope.reply.decisionId}' is no longer pending in active project '${activeProject.name}'",
         )
 

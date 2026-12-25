@@ -128,6 +128,11 @@ data class Comment(
     val author: String,
     val body: String,
     val createdAtEpochMillis: Long = 0L,
+    /**
+     * True only when the forge says the author belongs to the repo (owner, member, collaborator).
+     * Defaults to false so a provider that cannot tell never lets a stranger start an agent.
+     */
+    val authorIsTrusted: Boolean = false,
 )
 
 @Serializable

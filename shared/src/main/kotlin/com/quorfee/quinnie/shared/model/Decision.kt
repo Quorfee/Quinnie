@@ -40,6 +40,19 @@ data class PendingDecision(
         require(options.isNotEmpty()) { "PendingDecision must contain at least one option" }
         require(sourceCommentId.isNotBlank()) { "sourceCommentId must not be blank" }
     }
+
+    /**
+     * Identity across all threads of a project. [decisionId] alone is only unique within one
+     * issue or pull request (docs/OPTIONS-BLOCK.md), so never use it to key a cross-thread list.
+     */
+    val key: String
+        get() {
+            val thread = when (target) {
+                is CommentTarget.IssueTarget -> "issue"
+                is CommentTarget.PullRequestTarget -> "pr"
+            }
+            return "${target.repo.forge}:${target.repo.fullName.lowercase()}:$thread:${target.number}:$decisionId"
+        }
 }
 
 /**

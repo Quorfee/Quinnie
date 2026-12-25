@@ -52,7 +52,11 @@ sealed interface DispatchOutcome {
     ) : DispatchOutcome
     data class AwaitingCostConfirmation(val confirmation: PendingCostConfirmation) : DispatchOutcome
     data class Rejected(val reason: String) : DispatchOutcome
-    data class Failed(val message: String) : DispatchOutcome
+    data class Failed(
+        val message: String,
+        /** True when nothing is wrong with the reply itself (offline, rate limited): try again later. */
+        val isRetryable: Boolean = false,
+    ) : DispatchOutcome
 }
 
 fun interface HighCostConfirmationNotifier {
@@ -99,7 +103,7 @@ class DecisionDispatcher(
 
             is WatchReplyDisposition.RequiresPhoneConfirmation -> {
                 val confirmation = PendingCostConfirmation(
-                    id = "${disposition.decision.projectId}:${disposition.decision.decisionId}",
+                    id = "${disposition.decision.projectId}:${disposition.decision.key}",
                     origin = origin,
                     decision = disposition.decision,
                     formattedCommentBody = disposition.formattedCommentBody,
@@ -191,7 +195,10 @@ class DecisionDispatcher(
             runCatching { onDispatched() }
             DispatchOutcome.Dispatched(decision.decisionId, runsWhere = resolvedRunsWhere)
         } catch (e: Exception) {
-            DispatchOutcome.Failed(formatError(e))
+            DispatchOutcome.Failed(
+                message = formatError(e),
+                isRetryable = e is ForgeException.NetworkError || e is ForgeException.RateLimited,
+            )
         }
     }
 

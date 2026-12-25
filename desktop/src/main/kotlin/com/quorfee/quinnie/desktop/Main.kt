@@ -4,13 +4,13 @@ import com.quorfee.quinnie.desktop.runner.DaemonPollOutcome
 import com.quorfee.quinnie.desktop.runner.DesktopForgeFactory
 import com.quorfee.quinnie.desktop.runner.DesktopRunnerDaemon
 import com.quorfee.quinnie.desktop.runner.FileProcessedRequestStore
+import com.quorfee.quinnie.desktop.runner.GitCheckoutResolver
 import com.quorfee.quinnie.desktop.runner.GoogleCliBackend
 import com.quorfee.quinnie.desktop.runner.JvmProcessRunner
 import com.quorfee.quinnie.desktop.runner.LocalClaudeAgentProvider
 import com.quorfee.quinnie.desktop.runner.LocalClaudeCliConfig
 import com.quorfee.quinnie.desktop.runner.LocalCliConfig
 import com.quorfee.quinnie.desktop.runner.LocalGeminiAgentProvider
-import com.quorfee.quinnie.desktop.runner.WorkspaceResolver
 import com.quorfee.quinnie.desktop.storage.CredentialPresence
 import com.quorfee.quinnie.desktop.storage.DesktopConfigManager
 import com.quorfee.quinnie.desktop.storage.DesktopStorage
@@ -364,13 +364,7 @@ class DesktopCliHandler(
         stdout(startupBanner())
         val storage = storageFactory(parsed.configPath)
         val processedStore = FileProcessedRequestStore(parsed.statePath)
-        val workspaceResolver = WorkspaceResolver { repo ->
-            listOf(
-                File(parsed.workspaceRoot, "${repo.owner}/${repo.name}"),
-                File(parsed.workspaceRoot, repo.name),
-                parsed.workspaceRoot,
-            ).firstOrNull { File(it, ".git").exists() }
-        }
+        val workspaceResolver = GitCheckoutResolver(parsed.workspaceRoot)
 
         val cliConfig = LocalCliConfig(backend = parsed.cliBackend)
         val claudeConfig = LocalClaudeCliConfig(executable = parsed.claudeExecutable)

@@ -57,10 +57,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Instruct Claude to emit Quinnie's companion-options block whenever it needs a decision
-          custom_instructions: |
-            Follow this repository's AGENTS.md.
-            Whenever you reach a branching point that needs a human decision, post a fenced
-            `companion-options` JSON block (version 1) with 2-4 concise options (A/B/C) suitable
-            for a smartwatch screen. Do not add macOS or Windows hosted runners to workflows
-            unless explicitly requested.
+          # Ask Claude to emit Quinnie's companion-options block whenever it needs a decision. The exact
+          # format comes from the "Quinnie Companion Integration" section you add to AGENTS.md.
+          claude_args: |
+            --append-system-prompt "Follow the AGENTS.md file in this repository. Whenever you reach a branching point that needs a human decision, include a fenced companion-options JSON block (version 1, agent claude) with 2-4 concise options suitable for a smartwatch screen, in the format shown under Quinnie Companion Integration in AGENTS.md. Do not add macOS or Windows hosted runners to workflows unless explicitly requested."

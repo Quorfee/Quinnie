@@ -290,7 +290,7 @@ class ActiveProjectPollerTest {
 
             val expected = PollSeenState(
                 projectId = "proj-quinnie",
-                seenDecisionIds = setOf("d1", "d2"),
+                seenDecisionKeys = setOf("d1", "d2"),
                 seenPrSignatures = setOf("Quorfee/Quinnie#57@1000"),
             )
             store.save(expected)
