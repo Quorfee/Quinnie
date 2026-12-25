@@ -72,6 +72,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    // play-services pulls in Fragment 1.0, which breaks Activity Result permission requests
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.androidx.compose.bom))
