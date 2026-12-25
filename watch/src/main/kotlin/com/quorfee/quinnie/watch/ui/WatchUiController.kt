@@ -27,7 +27,7 @@ data class WatchUiState(
     val pendingDecisions: List<PendingDecision> = emptyList(),
     val prAlerts: List<WatchPrAlert> = emptyList(),
     val syncedAtEpochMillis: Long = 0L,
-    val sendingDecisionIds: Set<String> = emptySet(),
+    val sendingDecisionKeys: Set<String> = emptySet(),
     val pendingVoiceConfirmation: PendingVoiceConfirmation? = null,
     val statusMessage: String? = null,
     val isRefreshing: Boolean = false,
@@ -54,16 +54,16 @@ class WatchUiController(
 
     fun onSnapshotReceived(snapshot: WatchStateSnapshot) {
         _state.update { current ->
-            val currentDecisionIds = snapshot.pendingDecisions.map { it.decisionId }.toSet()
+            val currentDecisionKeys = snapshot.pendingDecisions.map { it.key }.toSet()
             val updatedVoice = current.pendingVoiceConfirmation
-                ?.takeIf { it.decision.decisionId in currentDecisionIds }
+                ?.takeIf { it.decision.key in currentDecisionKeys }
             current.copy(
                 activeProjectId = snapshot.activeProjectId,
                 activeProjectName = snapshot.activeProjectName,
                 pendingDecisions = snapshot.pendingDecisions,
                 prAlerts = snapshot.prAlerts,
                 syncedAtEpochMillis = snapshot.syncedAtEpochMillis,
-                sendingDecisionIds = current.sendingDecisionIds.intersect(currentDecisionIds),
+                sendingDecisionKeys = current.sendingDecisionKeys.intersect(currentDecisionKeys),
                 pendingVoiceConfirmation = updatedVoice,
                 isRefreshing = false,
             )
@@ -74,13 +74,14 @@ class WatchUiController(
         val projectId = _state.value.activeProjectId ?: decision.projectId
         val envelope = WatchDecisionReplyEnvelope(
             projectId = projectId,
+            decisionKey = decision.key,
             reply = DecisionReply.SelectedOption(
                 decisionId = decision.decisionId,
                 optionKey = option.key,
             ),
         )
         dispatchReply(
-            decisionId = decision.decisionId,
+            decisionKey = decision.key,
             envelope = envelope,
             successMessage = "Sent ${option.key} to phone",
         )
@@ -113,6 +114,7 @@ class WatchUiController(
         val projectId = _state.value.activeProjectId ?: pending.decision.projectId
         val envelope = WatchDecisionReplyEnvelope(
             projectId = projectId,
+            decisionKey = pending.decision.key,
             reply = DecisionReply.VoiceTranscript(
                 decisionId = pending.decision.decisionId,
                 transcript = pending.transcript,
@@ -120,7 +122,7 @@ class WatchUiController(
         )
         _state.update { it.copy(pendingVoiceConfirmation = null) }
         dispatchReply(
-            decisionId = pending.decision.decisionId,
+            decisionKey = pending.decision.key,
             envelope = envelope,
             successMessage = "Sent voice reply to phone",
         )
@@ -138,13 +140,13 @@ class WatchUiController(
     }
 
     private suspend fun dispatchReply(
-        decisionId: String,
+        decisionKey: String,
         envelope: WatchDecisionReplyEnvelope,
         successMessage: String,
     ) {
         _state.update {
             it.copy(
-                sendingDecisionIds = it.sendingDecisionIds + decisionId,
+                sendingDecisionKeys = it.sendingDecisionKeys + decisionKey,
                 statusMessage = null,
             )
         }
@@ -152,13 +154,13 @@ class WatchUiController(
         _state.update { current ->
             if (delivered) {
                 current.copy(
-                    pendingDecisions = current.pendingDecisions.filterNot { it.decisionId == decisionId },
-                    sendingDecisionIds = current.sendingDecisionIds - decisionId,
+                    pendingDecisions = current.pendingDecisions.filterNot { it.key == decisionKey },
+                    sendingDecisionKeys = current.sendingDecisionKeys - decisionKey,
                     statusMessage = successMessage,
                 )
             } else {
                 current.copy(
-                    sendingDecisionIds = current.sendingDecisionIds - decisionId,
+                    sendingDecisionKeys = current.sendingDecisionKeys - decisionKey,
                     statusMessage = "Phone not connected",
                 )
             }

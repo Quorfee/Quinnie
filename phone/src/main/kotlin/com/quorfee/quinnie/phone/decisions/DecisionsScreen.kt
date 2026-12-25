@@ -149,17 +149,17 @@ fun DecisionsScreen(
                     )
                 }
             } else {
-                items(state.pendingDecisions, key = { it.decisionId }) { decision ->
+                items(state.pendingDecisions, key = { it.key }) { decision ->
                     val repoCosts = state.highCostWorkflowsByRepo[decision.target.repo.fullName].orEmpty()
-                    val isBusy = state.sendingDecisionId == decision.decisionId
+                    val isBusy = state.sendingDecisionKey == decision.key
                     DecisionCard(
                         decision = decision,
                         runLocation = state.agentRunLocations[decision.agent],
                         highCostWorkflows = repoCosts,
                         isBusy = isBusy,
-                        customDraft = state.customReplyDrafts[decision.decisionId].orEmpty(),
+                        customDraft = state.customReplyDrafts[decision.key].orEmpty(),
                         onSelectOption = { option -> onSelectOption(decision, option) },
-                        onUpdateCustomReply = { text -> onUpdateCustomReply(decision.decisionId, text) },
+                        onUpdateCustomReply = { text -> onUpdateCustomReply(decision.key, text) },
                         onSendCustomReply = { onSendCustomReply(decision) },
                     )
                 }

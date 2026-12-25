@@ -80,6 +80,19 @@ class AndroidPollDeltaNotifier(
         )
     }
 
+    /** A watch reply did not reach the forge; the watch already showed it as sent. */
+    fun notifyWatchReplyNotSent(reason: String) {
+        if (!canPostNotifications()) return
+        ensureChannel()
+        postNotification(
+            notificationId = NOTIFICATION_ID_REPLY_NOT_SENT,
+            title = "Watch reply not sent",
+            body = reason,
+            priority = NotificationCompat.PRIORITY_HIGH,
+            contentIntent = createLaunchIntent(),
+        )
+    }
+
     private fun createLaunchIntent(): PendingIntent {
         val launchIntent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -144,5 +157,6 @@ class AndroidPollDeltaNotifier(
         const val CHANNEL_ID = "quinnie_alerts"
         private const val NOTIFICATION_ID_SUMMARY = 1401
         private const val NOTIFICATION_ID_HIGH_COST = 1402
+        private const val NOTIFICATION_ID_REPLY_NOT_SENT = 1403
     }
 }

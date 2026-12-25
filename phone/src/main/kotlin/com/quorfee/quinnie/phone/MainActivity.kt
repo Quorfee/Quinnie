@@ -1,8 +1,12 @@
 package com.quorfee.quinnie.phone
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -17,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import com.quorfee.quinnie.phone.decisions.DecisionsController
 import com.quorfee.quinnie.phone.decisions.DecisionsScreen
 import com.quorfee.quinnie.phone.decisions.DecisionsUiState
@@ -82,9 +87,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Alerts are optional: polling and the watch app work either way. */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ForgePollScheduler.schedulePeriodicPolling(applicationContext)
+        if (savedInstanceState == null) requestNotificationPermissionIfNeeded()
 
         setContent {
             QuinniePhoneTheme {
@@ -264,7 +274,7 @@ class MainActivity : ComponentActivity() {
                 decisionsState.activeConfirmation?.let { confirmation ->
                     HighCostConfirmationDialog(
                         confirmation = confirmation,
-                        isSending = decisionsState.sendingDecisionId == confirmation.decision.decisionId,
+                        isSending = decisionsState.sendingDecisionKey == confirmation.decision.key,
                         onConfirm = {
                             scope.launch { decisionsController.confirmHighCost(confirmation.id) }
                         },
@@ -272,6 +282,15 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    /** Android 13+ blocks every alert, and so its copy on the watch, until the user agrees. */
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(permission)
         }
     }
 }

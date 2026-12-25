@@ -115,9 +115,9 @@ class ActiveProjectPoller(
             val updatedProject = persistWorkflowCostsIfChanged(activeProject, updatedRepos)
 
             val deduplicatedDecisions = allPendingDecisions
-                .associateBy { it.decisionId }
+                .associateBy { it.key }
                 .values
-                .sortedWith(compareBy<PendingDecision>({ it.createdAtEpochMillis }, { it.decisionId }))
+                .sortedWith(compareBy<PendingDecision>({ it.createdAtEpochMillis }, { it.key }))
 
             val sortedPrs = allPrSummaries.sortedByDescending { it.pullRequest.updatedAtEpochMillis }
 

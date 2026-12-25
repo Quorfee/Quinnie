@@ -114,6 +114,35 @@ class WatchSyncContractTest {
     }
 
     @Test
+    fun routerSendsReplyToTheThreadThatAskedWhenTwoThreadsShareADecisionId() {
+        val project = Project(
+            id = "proj-quinnie",
+            name = "Quinnie",
+            profileId = profile.id,
+            repos = listOf(linuxRepo),
+        )
+        val config = QuinnieConfig(
+            profiles = listOf(profile),
+            projects = listOf(project),
+            activeProjectId = project.id,
+        )
+        val onPr = sampleDecision()
+        val onIssue = onPr.copy(target = CommentTarget.IssueTarget(linuxRepo, 7), sourceCommentId = "c-200")
+        val envelope = WatchDecisionReplyEnvelope(
+            projectId = project.id,
+            reply = DecisionReply.SelectedOption("dec-1", "A"),
+            decisionKey = onIssue.key,
+        )
+
+        val routed = WatchReplyRouter.route(config, listOf(onPr, onIssue), envelope)
+        assertEquals(onIssue, (routed as WatchReplyDisposition.DispatchNow).decision)
+
+        // Without the key there is no way to tell which one was meant, so nothing is posted
+        val ambiguous = WatchReplyRouter.route(config, listOf(onPr, onIssue), envelope.copy(decisionKey = null))
+        assertTrue(ambiguous is WatchReplyDisposition.Rejected)
+    }
+
+    @Test
     fun routerInterceptsHighCostWorkflowForPhoneConfirmation() {
         val project = Project(
             id = "proj-mac",

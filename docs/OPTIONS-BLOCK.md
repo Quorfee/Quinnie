@@ -33,7 +33,7 @@ I hit a branching point on caching — how would you like to proceed?
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `version` | integer | Yes | Must be `1` for this spec. Unknown future fields are ignored. |
-| `decisionId` | string | Yes | Non-blank identifier unique within the issue/PR thread (e.g. `dec-2026-12-19-01`). |
+| `decisionId` | string | Yes | Non-blank identifier unique within the issue/PR thread (e.g. `dec-2026-12-19-01`). Two threads may use the same id; Quinnie tells them apart by thread. |
 | `agent` | string | Yes | One of `claude`, `gemini`, `copilot`, `antigravity`. |
 | `prompt` | string | Yes | Short, glanceable question suitable for a watch screen. |
 | `allowVoice` | boolean | No | Defaults to `true`. Controls whether watch voice reply is offered alongside taps. |

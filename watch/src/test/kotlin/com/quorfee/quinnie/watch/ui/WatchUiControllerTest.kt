@@ -88,6 +88,26 @@ class WatchUiControllerTest {
     }
 
     @Test
+    fun answeringOneDecisionKeepsAnotherThreadsDecisionWithTheSameId() = runBlocking {
+        val onPr = sampleDecision()
+        val onIssue = onPr.copy(target = CommentTarget.IssueTarget(repo, 9))
+        val transport = FakeWatchTransport(
+            initialState = WatchStateSnapshot(
+                activeProjectId = "proj-quinnie",
+                activeProjectName = "Quinnie",
+                pendingDecisions = listOf(onPr, onIssue),
+            ),
+        )
+        val controller = WatchUiController(transport)
+        controller.loadInitialState()
+
+        controller.onSelectOption(onIssue, onIssue.options[0])
+
+        assertEquals(onIssue.key, transport.sentReplies.single().decisionKey)
+        assertEquals(listOf(onPr), controller.state.value.pendingDecisions)
+    }
+
+    @Test
     fun capturesConfirmsAndCancelsVoiceReplyWithoutTextInput() = runBlocking {
         val decision = sampleDecision(allowVoice = true)
         val transport = FakeWatchTransport(

@@ -119,11 +119,11 @@ fun QuinnieWatchScreen(
             } else {
                 items(
                     items = state.pendingDecisions,
-                    key = { it.decisionId },
+                    key = { it.key },
                 ) { decision ->
                     DecisionSection(
                         decision = decision,
-                        isSending = decision.decisionId in state.sendingDecisionIds,
+                        isSending = decision.key in state.sendingDecisionKeys,
                         onSelectOption = { option -> onSelectOption(decision, option) },
                         onLaunchVoiceReply = { onLaunchVoiceReply(decision) },
                     )

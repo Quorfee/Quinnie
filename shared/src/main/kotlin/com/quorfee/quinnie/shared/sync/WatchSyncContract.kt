@@ -75,6 +75,8 @@ data class WatchDecisionReplyEnvelope(
     val schemaVersion: Int = WatchStateSnapshot.CURRENT_SCHEMA_VERSION,
     val projectId: String,
     val reply: DecisionReply,
+    /** [PendingDecision.key] of the answered decision; `null` only from watch builds that predate it. */
+    val decisionKey: String? = null,
 ) {
     init {
         require(projectId.isNotBlank()) { "projectId must not be blank" }

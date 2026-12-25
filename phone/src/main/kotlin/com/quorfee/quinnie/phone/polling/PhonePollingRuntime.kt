@@ -32,7 +32,7 @@ class PhonePollingRuntime private constructor(
     val providerCache: ForgeProviderCache = ForgeProviderCache(DefaultPhoneForgeFactory)
 
     private val seenStateStore = FilePollSeenStateStore(File(appContext.filesDir, SEEN_STATE_FILE_NAME))
-    private val notifier = AndroidPollDeltaNotifier(appContext)
+    val notifier: AndroidPollDeltaNotifier = AndroidPollDeltaNotifier(appContext)
 
     val poller: ActiveProjectPoller = ActiveProjectPoller(
         configStore = storage.configStore,

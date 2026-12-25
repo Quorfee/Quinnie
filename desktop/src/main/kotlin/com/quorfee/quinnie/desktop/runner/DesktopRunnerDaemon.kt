@@ -145,7 +145,7 @@ class DesktopRunnerDaemon(
             for (repo in activeProject.repos) {
                 val checkout = workspaceResolver.resolveCheckout(repo)
                 if (checkout == null || !checkout.isDirectory) {
-                    logger("Skipping ${repo.fullName}: no local checkout directory configured.")
+                    logger("Skipping ${repo.fullName}: no checkout with a matching git remote under the workspace directory.")
                     skippedRepos += repo.fullName
                     continue
                 }

@@ -44,17 +44,52 @@ adb -s <watch-ip:port> install -r watch/build/outputs/apk/release/watch-release.
 Pair the watch over Wi-Fi ADB: `adb connect <watch-ip:port>`.
 
 ## 4. First run
+0. **Allow notifications** when the phone app asks. Without them neither the phone nor the watch
+   alerts you to a new decision.
 1. **Phone → Profiles:** add a GitHub profile with a fine-grained, repo-scoped token
    (stored in Android Keystore).
 2. **Phone → Projects:** pick repos from the picker and set the active project.
 3. Confirm the watch shows the active project and pending-decision count.
 
 ## 5. Desktop companion (local agent runner)
-```bash
-./gradlew :desktop:run
+The phone has no config export yet, so describe the same profile and project once in a file, e.g.
+`quinnie-config.json` (it holds no secrets):
+```json
+{
+  "profiles": [{
+    "id": "personal", "name": "Personal", "forge": "github",
+    "credentials": [{
+      "profileId": "personal", "kind": "forge_token",
+      "keystoreRef": "quinnie.personal.forge_token"
+    }]
+  }],
+  "projects": [{
+    "id": "my-project", "name": "My project", "profileId": "personal",
+    "repos": [{ "forge": "github", "owner": "OWNER", "name": "REPO" }],
+    "agentAssignments": [
+      { "agent": "gemini", "runsWhere": "local" },
+      { "agent": "claude", "runsWhere": "local" }
+    ]
+  }],
+  "activeProjectId": "my-project"
+}
 ```
-- Needs `agy` (Antigravity CLI, signed in interactively) and/or `gemini` on `PATH` — see
-  [LOCAL-AGENT-CLI.md](LOCAL-AGENT-CLI.md) and ADR-013.
+Then build the runner, import the file, store the token and start it:
+```bash
+./gradlew :desktop:installDist
+cd desktop/build/install/desktop/bin
+./desktop config import --in ~/quinnie-config.json
+./desktop secret set --profile personal     # prompts for the GitHub token
+./desktop run --workspace ~/src             # the folder that holds your checkouts
+```
+- `--workspace` is searched for `OWNER/REPO` and `REPO` (or can be the checkout itself). A folder
+  counts only if one of its git remotes is that repo.
+- Needs `agy` (Antigravity CLI, signed in interactively) and/or `gemini` or `claude` on `PATH`; use
+  `--cli gemini` for the Gemini CLI. See [LOCAL-AGENT-CLI.md](LOCAL-AGENT-CLI.md) and ADR-013.
+- **Agents can only do what you have allowed.** They run unattended, so an action that would normally
+  ask you is refused. To let Claude edit files or run commands, add allow rules to its settings
+  (`.claude/settings.json` in the checkout); for `agy` see LOCAL-AGENT-CLI.md §2.1.
+- Only comments by the repo's owner, members or collaborators start an agent; others are ignored.
 - Secrets go to the OS credential store; non-secret config is a JSON file shared in format with the phone.
 - Claude runs either locally or via hosted CI — see [HOSTED-CI-CLAUDE.md](HOSTED-CI-CLAUDE.md).
 

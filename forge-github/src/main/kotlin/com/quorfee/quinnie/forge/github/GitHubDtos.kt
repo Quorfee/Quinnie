@@ -80,6 +80,8 @@ internal data class GitHubCommentDto(
     val user: GitHubUserDto? = null,
     @SerialName("created_at")
     val createdAt: String? = null,
+    @SerialName("author_association")
+    val authorAssociation: String? = null,
 )
 
 @Serializable
